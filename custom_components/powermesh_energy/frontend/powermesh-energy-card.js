@@ -654,6 +654,41 @@ export function smoothHistory(points, windowSeconds) {
   });
 }
 
+// Zeichnet die Linie als weiche, durch alle Stichpunkte führende Kurve
+// (kubische Bézier-Näherung einer Catmull-Rom-Spline) statt kantiger Stufen,
+// sodass die Anzeige „weich" bleibt und dennoch jeden Messpunkt trifft.
+export function smoothCurvePath(points, x, y, extendTo = null) {
+  const samples = points
+    .map(([time, value]) => ({ time, value, X: x(time), Y: Number.isFinite(value) ? y(value) : NaN }))
+    .filter((p) => Number.isFinite(p.time));
+  const runs = [];
+  let run = [];
+  for (const p of samples) {
+    if (Number.isFinite(p.value)) run.push(p);
+    else { if (run.length) runs.push(run); run = []; }
+  }
+  if (run.length) runs.push(run);
+  const parts = [];
+  for (const run of runs) {
+    if (!run.length) continue;
+    if (run.length === 1) { parts.push(`M${run[0].X} ${run[0].Y}`); continue; }
+    parts.push(`M${run[0].X} ${run[0].Y}`);
+    for (let i = 0; i < run.length - 1; i++) {
+      const p0 = i === 0 ? run[0] : run[i - 1];
+      const p1 = run[i];
+      const p2 = run[i + 1];
+      const p3 = i + 2 >= run.length ? run[run.length - 1] : run[i + 2];
+      const cp1x = round1(p1.X + (p2.X - p0.X) / 6);
+      const cp1y = round1(p1.Y + (p2.Y - p0.Y) / 6);
+      const cp2x = round1(p2.X - (p3.X - p1.X) / 6);
+      const cp2y = round1(p2.Y - (p3.Y - p1.Y) / 6);
+      parts.push(`C${cp1x} ${cp1y} ${cp2x} ${cp2y} ${round1(p2.X)} ${round1(p2.Y)}`);
+    }
+  }
+  if (extendTo != null && parts.length) parts.push(`H${round1(extendTo)}`);
+  return parts.join(" ");
+}
+
 export function powerHistoryGeometry(series, start, end, width, height, smoothingSeconds = 0, language, { signed = false, band } = {}) {
   const watts = series.filter(({ unit }) => unit === "W" || unit === "kW").map((item) => ({
     ...item, points: item.points.map(([time, value]) => [time, signed || value >= 0 ? value * (item.unit === "kW" ? 1000 : 1) : NaN]),
@@ -719,22 +754,10 @@ export function historyGeometry(series, start, end, width, height, smoothingSeco
     return { x: round1(left + plotWidth * fraction), label: new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(time * 1000) };
   });
   const lines = normalized.map((item) => {
-    const path = [];
-    let open = false;
-    for (const [time, value] of item.points) {
-      if (!Number.isFinite(value)) {
-        if (open) path.push(`H${x(time)}`);
-        open = false;
-      } else if (!open) {
-        path.push(`M${x(time)} ${y(value)}`);
-        open = true;
-      } else {
-        path.push(`H${x(time)} V${y(value)}`);
-      }
-    }
-    if (open) path.push(`H${right}`);
-    return { role: item.role, label: item.label, color: item.color, path: path.join(" ") };
-  }).filter((item) => item.path);
+    const last = item.points[item.points.length - 1];
+    const path = smoothCurvePath(item.points, x, y, last && Number.isFinite(last[1]) ? right : null);
+    return path ? { role: item.role, label: item.label, color: item.color, path } : null;
+  }).filter((item) => item);
   return { left, right, top, bottom, grid, ticks, lines, maxValue, bandTop: hasBand ? y(band[1]) : null, bandBottom: hasBand ? y(band[0]) : null };
 }
 

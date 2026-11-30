@@ -249,7 +249,7 @@ test('energy history colors distinguish repeated roles and combined power direct
   assert.throws(() => card.setConfig({ ...config, history_colors: { [key]: 'red' } }), /Kurvenfarben/);
 });
 
-test('optional history chart draws a step line with gaps and the learned band', () => {
+test('optional history chart draws a smooth curve with gaps and the learned band', () => {
   const series = [{ unit: '°C', points: [[-10, -5], [50, 10], [60, NaN], [80, 0], [120, 100]] }];
   const chart = historyGeometry(series, 0, 100, 360, 156, 0, 'de', { band: [-4, 8] });
   assert.equal(chart.grid.length, 5);
@@ -315,7 +315,8 @@ test('energy and anomaly history render the same W/kW chart for the same reading
 
   anomaly._history.series[entity] = [[0, -1.2], [180, 0.8]];
   const [, signedChart] = charts(0);
-  assert.match(path(signedChart), /^M\d+(?:\.\d+)? \d+(?:\.\d+)? H.* V/);
+  assert.match(path(signedChart), /^M\d+(?:\.\d+)? \d+(?:\.\d+)? C/);
+  assert.match(path(signedChart), /H\d+(?:\.\d+)?$/, 'smooth curve holds the last value to the right edge');
   assert.ok(labels(signedChart).some((label) => label.startsWith('-') && label.endsWith('kW')));
 });
 
