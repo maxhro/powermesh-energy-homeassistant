@@ -15,8 +15,8 @@ function fixture(t) {
   t.after(() => rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   copyFileSync(join(root, 'build-package.ps1'), join(work, 'build-package.ps1'));
   for (const [name, content] of Object.entries({
-    [`${component}/manifest.json`]: '{"domain":"powermesh_energy","version":"0.9.8"}',
-    [`${component}/const.py`]: 'VERSION: Final = "0.9.8"\n',
+    [`${component}/manifest.json`]: '{"domain":"powermesh_energy","version":"0.9.9"}',
+    [`${component}/const.py`]: 'VERSION: Final = "0.9.9"\n',
     [`${component}/__init__.py`]: '',
     [`${component}/translations/de.json`]: '{}',
     [`${component}/frontend/powermesh-energy-card.js`]: 'export const synthetic = true;',
@@ -60,7 +60,7 @@ test('manual-install ZIP includes exactly component sources and license without 
   assert.equal(existsSync(join(work, 'dist')), false);
   const built = run(work, '-BuildPackage');
   assert.equal(built.status, 0, built.stderr);
-  const path = join(work, 'dist/powermesh-energy-homeassistant-0.9.8.zip');
+  const path = join(work, 'dist/powermesh-energy-homeassistant-0.9.9.zip');
   assert.deepEqual(zipNames(path), [
     `${component}/__init__.py`, `${component}/const.py`, `${component}/frontend/powermesh-energy-card.js`, `${component}/manifest.json`,
     `${component}/translations/de.json`, 'LICENSE',
@@ -74,7 +74,7 @@ test('version drift, JSON secret files and links are rejected before output', (t
   const work = fixture(t);
   writeFileSync(join(work, component, 'const.py'), 'VERSION: Final = "1.0.0"\n');
   assert.notEqual(run(work, '-BuildPackage').status, 0);
-  writeFileSync(join(work, component, 'const.py'), 'VERSION: Final = "0.9.8"\n');
+  writeFileSync(join(work, component, 'const.py'), 'VERSION: Final = "0.9.9"\n');
   const yaml = join(work, component, 'secrets.yaml');
   writeFileSync(yaml, 'token: SYNTHETIC_NEVER\n');
   assert.notEqual(run(work, '-BuildPackage').status, 0);
@@ -271,6 +271,54 @@ test('optional history chart draws a step line with gaps and the learned band', 
   assert.match(cardSource, /name: "smoothing_minutes", selector: \{ number: \{ min: 0, max: 60/);
 });
 
+test('energy and anomaly history render the same W/kW chart for the same readings', (t) => {
+  const createElement = (tag) => ({
+    tag, children: [], style: {}, attributes: {},
+    append(...children) { this.children.push(...children); },
+    setAttribute(name, value) { this.attributes[name] = value; },
+  });
+  globalThis.document = { createElement, createElementNS: (_namespace, tag) => createElement(tag) };
+  t.after(() => { delete globalThis.document; });
+
+  const entity = 'sensor.power';
+  const points = [[0, 0.6], [180, 1.2], [400, 1.5], [600, NaN], [700, 0.8]];
+  const band = { kind: 'baseline', band_low: 0.2, band_high: 1.4 };
+  const energy = new PowermeshEnergyCard();
+  const anomaly = new PowermeshAnomalyCard();
+  energy.setConfig({ entity: 'sensor.overview', show_history: true });
+  anomaly.setConfig({ show_history: true });
+  assert.equal(energy._config.smoothing_minutes, 0);
+  assert.equal(anomaly._config.smoothing_minutes, energy._config.smoothing_minutes);
+  energy._hass = { states: { [entity]: source('0.8', 'kW') } };
+  energy._powerHistory = { start: 0, end: 1000, result: {
+    [entity]: points.map(([time, value]) => ({ lu: time, s: Number.isFinite(value) ? String(value) : 'unavailable' })),
+  } };
+  anomaly._historyKey = `6|${entity}`;
+  anomaly._history = { start: 0, end: 1000, series: { [entity]: points } };
+
+  const charts = (smoothing) => {
+    energy._config.smoothing_minutes = anomaly._config.smoothing_minutes = smoothing;
+    return [
+      energy._renderPowerHistory([{ entity, label: 'Leistung', color: '#123456' }], 'de'),
+      anomaly._renderMonitorHistory({ entity_id: entity, unit: 'kW', ...band }, 'de'),
+    ].map((container) => container.children.find(({ tag }) => tag === 'svg').children);
+  };
+  const labels = (chart) => chart.filter(({ tag }) => tag === 'text').map(({ textContent }) => textContent);
+  const path = (chart) => chart.find(({ tag }) => tag === 'path').attributes.d;
+  for (const smoothing of [0, 5]) {
+    const [energyChart, anomalyChart] = charts(smoothing);
+    assert.deepEqual(labels(anomalyChart), labels(energyChart));
+    assert.equal(path(anomalyChart), path(energyChart));
+    assert.equal(path(anomalyChart).match(/M/g).length, 2);
+    assert.ok(anomalyChart.some(({ tag }) => tag === 'rect'));
+  }
+
+  anomaly._history.series[entity] = [[0, -1.2], [180, 0.8]];
+  const [, signedChart] = charts(0);
+  assert.match(path(signedChart), /^M\d+(?:\.\d+)? \d+(?:\.\d+)? H.* V/);
+  assert.ok(labels(signedChart).some((label) => label.startsWith('-') && label.endsWith('kW')));
+});
+
 test('anomaly card header template contains no loose CSS', () => {
   assert.match(new PowermeshAnomalyCard().shadowRoot.innerHTML, /^\s*<style>[^<]*ha-card\.no-header header[^<]*<\/style>\s*<ha-card>/);
 });
@@ -399,10 +447,13 @@ test('powermesh-meter-card provides editor element, stub config and registers in
   assert.equal(stub.disk_power_entity, 'sensor.grid_power');
   assert.equal(stub.style, 'ferraris');
   assert.equal(stub.animate_digits, true);
+  assert.equal(stub.animate_disc, true);
   assert.equal(stub.show_header, true);
   assert.match(cardSource, /value:\s*"ebz"/);
   assert.match(cardSource, /value:\s*"emh"/);
   assert.match(cardSource, /animate_digits/);
+  assert.match(cardSource, /animate_disc/);
+  assert.match(cardSource, /name: \"animate_disc\"/);
   assert.match(cardSource, /show_header/);
   assert.match(cardSource, /no-header/);
   assert.match(cardSource, /ferraris-drum-ribbon/);
@@ -410,6 +461,32 @@ test('powermesh-meter-card provides editor element, stub config and registers in
   assert.match(cardSource, /name:\s*"Powermesh Zähler"/);
   assert.match(cardSource, /customElements\.define\("powermesh-meter-card", PowermeshMeterCard\)/);
   assert.match(cardSource, /customElements\.define\("powermesh-meter-card-editor", PowermeshMeterCardEditor\)/);
+});
+
+test('powermesh-meter-card can disable the optional ferraris disc animation', () => {
+  const card = Object.create(PowermeshMeterCard.prototype);
+  card._discAnimations = new Map();
+  const track = { style: { setProperty() {} }, isConnected: true };
+  card._attachDiscAnimation(track, ferrarisSpeed(1200), null, false);
+  const disabledAnim = card._discAnimations.get(track);
+  assert.ok(disabledAnim);
+  assert.equal(disabledAnim.animate, false);
+  assert.equal(disabledAnim.targetVelocity, 0);
+  assert.equal(disabledAnim.currentVelocity, 0);
+  assert.equal(disabledAnim.position, 0);
+  assert.equal(disabledAnim.rafId, null);
+  assert.equal(track.style.transform, 'translate3d(0, 0, 0)');
+
+  card._updateDiscAnimation(track, ferrarisSpeed(1200));
+  assert.equal(card._discAnimations.get(track).rafId, null);
+
+  const activeCard = Object.create(PowermeshMeterCard.prototype);
+  activeCard._discAnimations = new Map();
+  activeCard._attachDiscAnimation(track, ferrarisSpeed(1200), null, true);
+  assert.equal(activeCard._discAnimations.get(track).animate, true);
+  assert.equal(activeCard._discAnimations.get(track).targetVelocity, -25);
+
+  card.disconnectedCallback();
 });
 
 test('all three dashboard cards support optional show_header defaulting to true', () => {

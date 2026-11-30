@@ -160,8 +160,8 @@ Optional im Karteneditor zuschaltbar (standardmäßig aus):
 |---|---|
 | `show_header` (Standard: `true`) | Kopfbereich mit Titel und Badge anzeigen; bei `false` wird der Header ausgeblendet und der Inhalt rückt bündig nach oben. |
 | `show_learning_bar` | Lernfortschritt als Balken |
-| `show_history`, `history_hours` (1–48, Standard 6) | Verlaufsdiagramm je Sensor mit Raster, Zeit- und Wertachse in der Sensoreinheit und, soweit vorhanden, eingezeichnetem Normalbereich. Liest nur die vorhandene HA-Historie. |
-| `smoothing_minutes` (0–60, Standard 5) | Zeitgewichtete Glättung nur für die Diagrammanzeige; `0` zeigt die Rohkurve. Sensorwerte, Recorder und Anomalieerkennung bleiben unverändert. |
+| `show_history`, `history_hours` (1–48, Standard 6) | Verlaufsdiagramm je Sensor mit demselben Raster, Kurvenstil und derselben W/kW-Skalierung wie in der Energieübersicht. Andere Messgrößen behalten ihre Sensoreinheit. Der Normalbereich wird eingezeichnet, sofern vorhanden. Liest nur die vorhandene HA-Historie. |
+| `smoothing_minutes` (0–60, Standard 0) | Zeitgewichtete Glättung nur für die Diagrammanzeige; `0` zeigt die Rohkurve. Sensorwerte, Recorder und Anomalieerkennung bleiben unverändert. |
 | `show_timeline`, `timeline_days` (1–30, Standard 7) | Zeitleiste offener und beendeter Auffälligkeiten, getrennt nach Verhalten und Datenqualität |
 
 **Powermesh Energie** zeigt die Quellen der lokalen Energieübersicht. Die
@@ -214,7 +214,10 @@ sechs frei wählbaren Stilen und ist im Dashboard-Designer interaktiv konfigurie
   aus der lokalen HA-Historie). Physikalische Trägheit lässt den Rotor wie ein
   echtes mechanisches Bauteil sanft beschleunigen und auslaufen; bei
   Überschuss/Einspeisung läuft die Scheibe rückwärts. Der Zahlenwechsel der
-  Walzen lässt sich optional per `animate_digits: true / false` steuern.
+  Walzen lässt sich optional per `animate_digits: true / false` steuern; die
+  Scheibe selbst lässt sich optional per `animate_disc: true / false` steuern
+  (Standard: true). Bei `false` steht die Drehscheibe still – z. B. für
+  ressourcenschonende Tablets.
 - **EBZ Digitalzähler (mMe / DD3):** Authentischer digitaler Haushaltszähler
   (moderne Messeinrichtung) im typischen Industrie-Kunststoffgehäuse mit
   grün-grauem LCD-Display, OBIS-Kennziffern (`1.8.0` Bezug / `2.8.0` Einspeisung),
@@ -240,6 +243,7 @@ style: ferraris
 disk_power_entity: sensor.aktuelle_leistung # optional: Momentanleistung (sonst aus Zähleränderung geschätzt)
 decimals: 1
 animate_digits: true # optional: Mechanischen Zahlenwechsel animieren (Standard: true)
+animate_disc: true # optional: Drehscheibe drehen lassen (Standard: true; false = stillstehende Scheibe, schont Tablets)
 show_header: true # optional: false blendet den Kopfbereich aus (Zähler rückt platzsparend nach oben)
 ```
 
@@ -283,7 +287,7 @@ Version installieren und Home Assistant danach neu starten.
 
 ## Versionen
 
-Diese Integration ist ein Prototyp in Version **0.9.8**. Sie wird unabhängig von
+Diese Integration ist ein Prototyp in Version **0.9.9**. Sie wird unabhängig von
 der Website powermesh.de versioniert und benötigt keinen Dienst.
 
 ## Lokale Tests
@@ -297,7 +301,7 @@ pwsh -NoProfile -File ./build-package.ps1 -DryRun
 pwsh -NoProfile -File ./build-package.ps1 -BuildPackage
 ```
 
-Das Archiv `dist/powermesh-energy-homeassistant-0.9.8.zip` enthält
+Das Archiv `dist/powermesh-energy-homeassistant-0.9.9.zip` enthält
 `custom_components/powermesh_energy` und die Lizenz, keine Testumgebung, Caches
 oder Zugangsdaten. Vorhandene Archive werden nicht überschrieben.
 Den enthaltenen Komponentenordner in das Konfigurationsverzeichnis von

@@ -257,7 +257,7 @@ export class PowermeshEnergyCard extends HTMLElement {
       || Object.values(config.history_colors).some((color) => typeof color !== "string" || !HISTORY_HEX_COLOR.test(color)))) {
       throw new Error("Kurvenfarben: Bitte Hex-Farben im Format #RRGGBB verwenden");
     }
-    this._config = { show_history: false, history_hours: 6, smoothing_minutes: 0, ...config };
+    this._config = { ...HISTORY_DEFAULTS, ...config };
     this.render();
   }
 
@@ -529,7 +529,7 @@ export class PowermeshEnergyCardEditor extends HTMLElement {
       const selected = config[role];
       return selected == null ? [] : [[role, typeof selected === "string" ? [selected] : selected]];
     }));
-    this._config = { show_header: true, show_history: false, history_hours: 6, smoothing_minutes: 0, sum_by_area: false, average_battery_soc: false, grid_negative_is_export: true, battery_negative_is_discharge: true, ...config, ...rolesConfig };
+    this._config = { show_header: true, ...HISTORY_DEFAULTS, sum_by_area: false, average_battery_soc: false, grid_negative_is_export: true, battery_negative_is_discharge: true, ...config, ...rolesConfig };
     this._form.data = this._config;
     this._renderHistoryColors();
   }
@@ -654,11 +654,12 @@ export function smoothHistory(points, windowSeconds) {
   });
 }
 
-export function powerHistoryGeometry(series, start, end, width, height, smoothingSeconds = 0, language) {
+export function powerHistoryGeometry(series, start, end, width, height, smoothingSeconds = 0, language, { signed = false, band } = {}) {
   const watts = series.filter(({ unit }) => unit === "W" || unit === "kW").map((item) => ({
-    ...item, points: item.points.map(([time, value]) => [time, value >= 0 ? value * (item.unit === "kW" ? 1000 : 1) : NaN]),
+    ...item, points: item.points.map(([time, value]) => [time, signed || value >= 0 ? value * (item.unit === "kW" ? 1000 : 1) : NaN]),
   }));
-  return historyGeometry(watts, start, end, width, height, smoothingSeconds, language, { power: true });
+  const powerBand = band?.map((value) => Number.isFinite(value) ? value * (series[0]?.unit === "kW" ? 1000 : 1) : NaN);
+  return historyGeometry(watts, start, end, width, height, smoothingSeconds, language, { power: true, band: powerBand });
 }
 
 export function historyGeometry(series, start, end, width, height, smoothingSeconds = 0, language, { power = false, band } = {}) {
@@ -676,8 +677,8 @@ export function historyGeometry(series, start, end, width, height, smoothingSeco
   }).filter((item) => item.points.some(([, value]) => Number.isFinite(value)));
   if (!normalized.length) return null;
   const hasBand = band?.every(Number.isFinite) && band[1] >= band[0];
-  let minValue = power ? 0 : hasBand ? band[0] : Infinity;
-  let maxValue = power ? 0 : hasBand ? band[1] : -Infinity;
+  let minValue = hasBand ? band[0] : Infinity;
+  let maxValue = hasBand ? band[1] : -Infinity;
   for (const item of normalized) {
     for (const [, value] of item.points) {
       if (!Number.isFinite(value)) continue;
@@ -686,11 +687,15 @@ export function historyGeometry(series, start, end, width, height, smoothingSeco
     }
   }
   if (power) {
-    const roughStep = (maxValue || 1) / 4;
+    minValue = Math.min(0, minValue);
+    maxValue = Math.max(0, maxValue);
+    const roughStep = (maxValue - minValue || 1) / 4;
     const magnitude = 10 ** Math.floor(Math.log10(roughStep));
     const fraction = roughStep / magnitude;
     const step = (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * magnitude;
-    maxValue = Math.max(step, Math.ceil(maxValue / step) * step);
+    minValue = Math.floor(minValue / step) * step;
+    maxValue = Math.ceil(maxValue / step) * step;
+    if (maxValue === minValue) maxValue += step;
   } else {
     const pad = (maxValue - minValue) * 0.05 || Math.max(Math.abs(minValue) * 0.01, 1e-6);
     minValue -= pad;
@@ -702,7 +707,7 @@ export function historyGeometry(series, start, end, width, height, smoothingSeco
   });
   const grid = Array.from({ length: 5 }, (_, index) => {
     const value = minValue + span * (4 - index) / 4;
-    const kilowatts = power && value >= 1000;
+    const kilowatts = power && Math.abs(value) >= 1000;
     return { y: round1(top + plotHeight * index / 4), label: formatValue.format(kilowatts ? value / 1000 : value), unit: power ? kilowatts ? "kW" : "W" : normalized[0].unit };
   });
   const left = Math.max(42, Math.min(width / 3, Math.max(...grid.map(({ label, unit }) => `${label} ${unit || ""}`.length)) * 6 + 8));
@@ -816,7 +821,8 @@ function svg(tag, attributes = {}) {
   return node;
 }
 
-const ANOMALY_DEFAULTS = { show_header: true, show_monitors: true, show_recent: true, show_history: false, history_hours: 6, smoothing_minutes: 5, show_learning_bar: false, show_timeline: false, timeline_days: 7 };
+const HISTORY_DEFAULTS = { show_history: false, history_hours: 6, smoothing_minutes: 0 };
+const ANOMALY_DEFAULTS = { show_header: true, show_monitors: true, show_recent: true, ...HISTORY_DEFAULTS, show_learning_bar: false, show_timeline: false, timeline_days: 7 };
 const HISTORY_REFRESH_MS = 300000;
 
 function formatTime(iso, language) {
@@ -953,7 +959,8 @@ export class PowermeshAnomalyCard extends HTMLElement {
     const label = monitor.name || monitor.entity_id;
     const series = [{ label, unit: monitor.unit, color: "var(--primary-color)", points: history.series[monitor.entity_id] || [] }];
     const band = monitor.kind === "baseline" ? [monitor.band_low, monitor.band_high] : undefined;
-    const geometry = historyGeometry(series, history.start, history.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, this._config.smoothing_minutes * 60, language, { band });
+    const geometryForUnit = monitor.unit === "W" || monitor.unit === "kW" ? powerHistoryGeometry : historyGeometry;
+    const geometry = geometryForUnit(series, history.start, history.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, this._config.smoothing_minutes * 60, language, { signed: true, band });
     if (!geometry) return message("Keine Werte im Zeitraum.");
     container.append(...renderHistoryChart(geometry, `Verlauf: ${label}${geometry.bandTop != null ? " mit Normalbereich" : ""}`));
     return container;
@@ -2297,13 +2304,14 @@ export class PowermeshMeterCard extends HTMLElement {
       decimals: 1,
       disk_power_entity: powerEntity || "",
       animate_digits: true,
+      animate_disc: true,
       show_header: true,
     };
   }
 
   setConfig(config) {
     if (!config) throw new Error("Ungültige Kartenkonfiguration");
-    this._config = { show_header: true, ...config };
+    this._config = { show_header: true, animate_disc: true, ...config };
     this._render();
   }
 
@@ -2335,7 +2343,7 @@ export class PowermeshMeterCard extends HTMLElement {
     return speed.reverse ? v : -v;
   }
 
-  _attachDiscAnimation(track, speed, canvas = null) {
+  _attachDiscAnimation(track, speed, canvas = null, animate = true) {
     if (!track) return;
     if (!this._discAnimations) this._discAnimations = new Map();
     let anim = this._discAnimations.get(track);
@@ -2347,6 +2355,7 @@ export class PowermeshMeterCard extends HTMLElement {
         currentVelocity: 0,
         targetVelocity: 0,
         reverse: Boolean(speed?.reverse),
+        animate: Boolean(animate),
         lastTimestamp: 0,
         rafId: null,
         resizeObserver: null,
@@ -2359,8 +2368,19 @@ export class PowermeshMeterCard extends HTMLElement {
         anim.resizeObserver = ro;
       }
       this._discAnimations.set(track, anim);
-    } else if (canvas) {
-      anim.canvas = canvas;
+    } else {
+      anim.animate = Boolean(animate);
+      if (canvas) anim.canvas = canvas;
+    }
+    if (anim.animate === false) {
+      anim.reverse = Boolean(speed?.reverse);
+      anim.targetVelocity = 0;
+      anim.currentVelocity = 0;
+      anim.position = 0;
+      anim.rafId = null;
+      if (anim.track) anim.track.style.transform = "translate3d(0, 0, 0)";
+      if (anim.canvas) drawFerrarisDiscCanvas(anim.canvas, 0, 0, anim.reverse);
+      return;
     }
     if (anim.canvas) {
       drawFerrarisDiscCanvas(anim.canvas, anim.position, anim.currentVelocity, Boolean(speed?.reverse));
@@ -2376,6 +2396,15 @@ export class PowermeshMeterCard extends HTMLElement {
     const anim = this._discAnimations.get(track);
     if (!anim) return;
     anim.reverse = Boolean(speed?.reverse);
+    if (anim.animate === false) {
+      anim.targetVelocity = 0;
+      anim.currentVelocity = 0;
+      anim.position = 0;
+      anim.rafId = null;
+      if (anim.track) anim.track.style.transform = "translate3d(0, 0, 0)";
+      if (anim.canvas) drawFerrarisDiscCanvas(anim.canvas, 0, 0, anim.reverse);
+      return;
+    }
     anim.targetVelocity = this._calcTargetVelocity(speed);
     if (anim.rafId == null && (anim.targetVelocity !== 0 || Math.abs(anim.currentVelocity) > 0.01)) {
       anim.lastTimestamp = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
@@ -2552,6 +2581,8 @@ export class PowermeshMeterCard extends HTMLElement {
       const speed = ferrarisSpeed(powerWatts);
       speed.estimated = powerEstimated;
       speed.hasPowerValue = powerWatts != null;
+      const animate = item.animate_digits ?? this._config.animate_digits ?? true;
+      const animateDisc = item.animate_disc ?? this._config.animate_disc ?? true;
 
       const existing = existingChildren[idx];
       if (
@@ -2561,7 +2592,9 @@ export class PowermeshMeterCard extends HTMLElement {
         existing.dataset?.entity === item.entity &&
         existing.dataset?.decimals === String(decimals) &&
         digits &&
-        existing.querySelectorAll(".ferraris-drum-ribbon").length === digits.digits.length
+        existing.querySelectorAll(".ferraris-drum-ribbon").length === digits.digits.length &&
+        existing.dataset?.animateDigits === String(animate) &&
+        existing.dataset?.animateDisc === String(animateDisc)
       ) {
         return this._updateFerraris(existing, item, name, state, digits, speed, unit, rawVal, decimals);
       }
@@ -2648,6 +2681,7 @@ export class PowermeshMeterCard extends HTMLElement {
 
   _renderFerraris(item, name, state, digits, speed, unit, rawVal, decimals) {
     const animate = item.animate_digits ?? this._config.animate_digits ?? true;
+    const animateDisc = item.animate_disc ?? this._config.animate_disc ?? true;
     const card = el("div", "style-ferraris");
     const bezel = el("div", "ferraris-bezel");
     const faceplate = el("div", "ferraris-faceplate");
@@ -2777,7 +2811,7 @@ export class PowermeshMeterCard extends HTMLElement {
     const track = el("div", "ferraris-disc-track");
     track.style.setProperty("--disc-duration", `${speed.duration}s`);
     track.style.setProperty("--disc-direction", speed.reverse ? "reverse" : "normal");
-    track.style.setProperty("--disc-play-state", speed.active ? "running" : "paused");
+    track.style.setProperty("--disc-play-state", (speed.active && animateDisc) ? "running" : "paused");
     const half1 = el("div", "ferraris-disc-half");
     half1.append(el("div", "ferraris-mark"));
     const half2 = el("div", "ferraris-disc-half");
@@ -2835,12 +2869,15 @@ export class PowermeshMeterCard extends HTMLElement {
     faceplate.append(registerRow, nameplate, rotorSection, bottomRow);
     bezel.append(faceplate);
     card.append(bezel);
-    this._attachDiscAnimation(track, speed, canvas);
+    this._attachDiscAnimation(track, speed, canvas, animateDisc);
+    card.dataset.animateDigits = String(animate);
+    card.dataset.animateDisc = String(animateDisc);
     return card;
   }
 
   _updateFerraris(existingCard, item, name, state, digits, speed, unit, rawVal, decimals) {
     const animate = item.animate_digits ?? this._config.animate_digits ?? true;
+    const animateDisc = item.animate_disc ?? this._config.animate_disc ?? true;
     const desigEl = existingCard.querySelector(".ferraris-designation");
     if (desigEl && desigEl.textContent !== name) desigEl.textContent = name;
     const unitEl = existingCard.querySelector(".ferraris-unit-tag");
@@ -2885,8 +2922,8 @@ export class PowermeshMeterCard extends HTMLElement {
     if (track) {
       track.style.setProperty("--disc-duration", `${speed.duration}s`);
       track.style.setProperty("--disc-direction", speed.reverse ? "reverse" : "normal");
-      track.style.setProperty("--disc-play-state", speed.active ? "running" : "paused");
-      this._attachDiscAnimation(track, speed, existingCard.querySelector(".ferraris-disc-canvas"));
+      track.style.setProperty("--disc-play-state", (speed.active && animateDisc) ? "running" : "paused");
+      this._attachDiscAnimation(track, speed, existingCard.querySelector(".ferraris-disc-canvas"), animateDisc);
     }
     const chamber = existingCard.querySelector(".ferraris-chamber");
     if (chamber) {
@@ -3078,6 +3115,7 @@ export class PowermeshMeterCardEditor extends HTMLElement {
       },
       { name: "decimals", selector: { number: { min: 0, max: 3, mode: "box" } } },
       { name: "animate_digits", selector: { boolean: {} } },
+      { name: "animate_disc", selector: { boolean: {} } },
     ];
     this._form.computeLabel = ({ name }) => ({
       title: "Kartentitel (optional)",
@@ -3088,6 +3126,7 @@ export class PowermeshMeterCardEditor extends HTMLElement {
       disk_power_entity: "Momentanleistung für Drehscheibe (optional, sonst aus Zähleränderung geschätzt)",
       decimals: "Nachkommastellen (Standard: 1)",
       animate_digits: "Zahlenwechsel animieren (Rollenzählwerk)",
+      animate_disc: "Drehscheibe drehen lassen (Retro Ferraris)",
     })[name] || name;
     this._form.addEventListener("value-changed", (event) => {
       event.stopPropagation();
@@ -3098,7 +3137,7 @@ export class PowermeshMeterCardEditor extends HTMLElement {
   }
 
   setConfig(config) {
-    this._config = { style: "ferraris", decimals: 1, animate_digits: true, show_header: true, ...config };
+    this._config = { style: "ferraris", decimals: 1, animate_disc: true, animate_digits: true, show_header: true, ...config };
     this._form.data = this._config;
   }
 
