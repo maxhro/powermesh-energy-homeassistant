@@ -301,7 +301,11 @@ test('energy and anomaly history render the same W/kW chart for the same reading
     return [
       energy._renderPowerHistory([{ entity, label: 'Leistung', color: '#123456' }], 'de'),
       anomaly._renderMonitorHistory({ entity_id: entity, unit: 'kW', ...band }, 'de'),
-    ].map((container) => container.children.find(({ tag }) => tag === 'svg').children);
+    ].map((container) => {
+      // Recursively find the SVG node and return its children (paths, texts, rects)
+      const svgChildren = (node) => node.tag === 'svg' ? node.children : (node.children || []).flatMap(svgChildren);
+      return svgChildren(container);
+    });
   };
   const labels = (chart) => chart.filter(({ tag }) => tag === 'text').map(({ textContent }) => textContent);
   const path = (chart) => chart.find(({ tag }) => tag === 'path').attributes.d;
