@@ -143,6 +143,14 @@ Eintrag unter **Einstellungen → Dashboards → Ressourcen** ist nicht nötig.
 Wurde die Ressource `/powermesh-energy/powermesh-energy-card.js` früher von
 Hand hinzugefügt, kann sie dort entfernt werden.
 
+Energie- und Auffälligkeitsdiagramme verwenden dieselbe lokal eingebettete
+[uPlot-Bibliothek](https://github.com/leeoniya/uPlot) (1.6.32, MIT): responsive
+Canvas-Kurven mit dezenten Flächen, Fadenkreuz, Zeitstempel und Wertlegende.
+Einzelne Kurven lassen sich über die Legende ein- und ausblenden. Die Darstellung
+folgt dem hellen oder dunklen HA-Theme. Unterschiedliche Aktualisierungszeitpunkte
+der Sensoren erzeugen keine künstlichen Lücken; ausdrücklich nicht verfügbare
+Werte unterbrechen die Kurve weiterhin. Es werden keine externen Ressourcen geladen.
+
 **Powermesh Auffälligkeiten** zeigt offene Meldungen mit
 **Bestätigen**-Schaltfläche, je Sensor Status, aktuellen Wert, Normalbereich als
 Balken und Lernfortschritt sowie zuletzt beendete Meldungen:
@@ -287,7 +295,7 @@ Version installieren und Home Assistant danach neu starten.
 
 ## Versionen
 
-Diese Integration ist ein Prototyp in Version **0.9.11**. Sie wird unabhängig von
+Diese Integration ist ein Prototyp in Version **0.9.12**. Sie wird unabhängig von
 der Website powermesh.de versioniert und benötigt keinen Dienst.
 
 ## Lokale Tests
@@ -301,7 +309,7 @@ pwsh -NoProfile -File ./build-package.ps1 -DryRun
 pwsh -NoProfile -File ./build-package.ps1 -BuildPackage
 ```
 
-Das Archiv `dist/powermesh-energy-homeassistant-0.9.11.zip` enthält
+Das Archiv `dist/powermesh-energy-homeassistant-0.9.12.zip` enthält
 
 `custom_components/powermesh_energy` und die Lizenz, keine Testumgebung, Caches
 oder Zugangsdaten. Vorhandene Archive werden nicht überschrieben.

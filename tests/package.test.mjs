@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const component = 'custom_components/powermesh_energy';
+const version = JSON.parse(readFileSync(join(root, component, 'manifest.json'), 'utf8')).version;
 
 function fixture(t) {
   const work = join(root, 'tests', `.package-${randomUUID()}`);
@@ -15,8 +16,8 @@ function fixture(t) {
   t.after(() => rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   copyFileSync(join(root, 'build-package.ps1'), join(work, 'build-package.ps1'));
   for (const [name, content] of Object.entries({
-    [`${component}/manifest.json`]: '{"domain":"powermesh_energy","version":"0.9.9"}',
-    [`${component}/const.py`]: 'VERSION: Final = "0.9.9"\n',
+    [`${component}/manifest.json`]: JSON.stringify({ domain: 'powermesh_energy', version }),
+    [`${component}/const.py`]: `VERSION: Final = "${version}"\n`,
     [`${component}/__init__.py`]: '',
     [`${component}/translations/de.json`]: '{}',
     [`${component}/frontend/powermesh-energy-card.js`]: 'export const synthetic = true;',
@@ -60,7 +61,7 @@ test('manual-install ZIP includes exactly component sources and license without 
   assert.equal(existsSync(join(work, 'dist')), false);
   const built = run(work, '-BuildPackage');
   assert.equal(built.status, 0, built.stderr);
-  const path = join(work, 'dist/powermesh-energy-homeassistant-0.9.9.zip');
+  const path = join(work, `dist/powermesh-energy-homeassistant-${version}.zip`);
   assert.deepEqual(zipNames(path), [
     `${component}/__init__.py`, `${component}/const.py`, `${component}/frontend/powermesh-energy-card.js`, `${component}/manifest.json`,
     `${component}/translations/de.json`, 'LICENSE',
@@ -74,7 +75,7 @@ test('version drift, JSON secret files and links are rejected before output', (t
   const work = fixture(t);
   writeFileSync(join(work, component, 'const.py'), 'VERSION: Final = "1.0.0"\n');
   assert.notEqual(run(work, '-BuildPackage').status, 0);
-  writeFileSync(join(work, component, 'const.py'), 'VERSION: Final = "0.9.9"\n');
+  writeFileSync(join(work, component, 'const.py'), `VERSION: Final = "${version}"\n`);
   const yaml = join(work, component, 'secrets.yaml');
   writeFileSync(yaml, 'token: SYNTHETIC_NEVER\n');
   assert.notEqual(run(work, '-BuildPackage').status, 0);
@@ -101,9 +102,9 @@ const cardSource = readFileSync(join(root, component, 'frontend/powermesh-energy
 const {
   sourceValue, signedPowerValue, roleEntities, summedSourceValue, averagedSourceValue,
   configuredEnergyRoles, bandGeometry, historyGeometry, timelineSegments, numericState,
-  smoothHistory, powerHistoryGeometry, formatMeterDigits, ferrarisSpeed, meterStyleConfig,
+  smoothHistory, powerHistoryGeometry, alignedHistoryData, formatMeterDigits, ferrarisSpeed, meterStyleConfig,
   VFD_SEGMENTS, renderVfdDigitSvg, PowermeshMeterCard, PowermeshMeterCardEditor,
-  PowermeshEnergyCard, PowermeshAnomalyCard, energyHistorySources,
+  PowermeshEnergyCard, PowermeshAnomalyCard, PowermeshHistoryPlot, energyHistorySources,
   resolveGridImportPower, simulateDiscPhysics, extractWatts, isPowerSensor,
   estimatePowerFromEnergyChanges, computeFerrarisDrumPositions, ferrarisSerialNumber,
   drawFerrarisDiscCanvas,
@@ -213,6 +214,35 @@ test('energy card aligns metrics and offers a time-weighted optional power histo
   assert.match(held.lines[0].path, /^M42 .*H352$/);
   assert.equal(powerHistoryGeometry([{ unit: '%', points: [[0, 50]] }], 0, 3600, 360, 156), null);
   assert.equal(powerHistoryGeometry([], 0, 3600, 360, 156), null);
+});
+
+test('canvas history shares normalized units, smoothing, boundaries and explicit gaps', () => {
+  const geometry = powerHistoryGeometry([
+    { unit: 'kW', points: [[-10, 1], [20, 2], [40, NaN], [60, 3]] },
+    { unit: 'W', points: [[0, 500], [30, 700]] },
+  ], 0, 100, 360, 156);
+  assert.deepEqual(alignedHistoryData(geometry), [
+    [0, 20, 30, 40, 60, 100],
+    [1000, 2000, undefined, null, 3000, 3000],
+    [500, undefined, 700, undefined, undefined, 700],
+  ]);
+  const smoothed = historyGeometry([{ unit: '°C', points: [[0, 0], [5, 10], [10, 20]] }], 0, 20, 360, 156, 10);
+  assert.deepEqual(alignedHistoryData(smoothed), [[0, 5, 10, 20], [0, 0, 5, 5]]);
+  const unavailable = historyGeometry([{ unit: 'W', points: [[0, 50], [10, NaN]] }], 0, 20, 360, 156);
+  assert.deepEqual(alignedHistoryData(unavailable), [[0, 10], [50, null]]);
+});
+
+test('shared canvas chart disconnects its observer and destroys each detached plot once', () => {
+  const chart = new PowermeshHistoryPlot();
+  let destroyed = 0;
+  let disconnected = 0;
+  chart._plot = { destroy() { destroyed++; } };
+  chart._resize = { disconnect() { disconnected++; } };
+  chart.disconnectedCallback();
+  chart.disconnectedCallback();
+  assert.equal(destroyed, 1);
+  assert.equal(disconnected, 2);
+  assert.equal(chart._plot, null);
 });
 
 test('anomaly widget positions the learned band and flags values outside it', () => {
@@ -491,6 +521,7 @@ test('powermesh-meter-card can disable the optional ferraris disc animation', ()
   assert.equal(activeCard._discAnimations.get(track).animate, true);
   assert.equal(activeCard._discAnimations.get(track).targetVelocity, -25);
 
+  activeCard.disconnectedCallback();
   card.disconnectedCallback();
 });
 
