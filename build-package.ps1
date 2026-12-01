@@ -11,8 +11,8 @@ if ($DryRun -eq $BuildPackage) { throw 'Specify exactly one of -DryRun or -Build
 $root = $PSScriptRoot
 $component = Join-Path $root 'custom_components/powermesh_energy'
 $manifest = Get-Content -LiteralPath (Join-Path $component 'manifest.json') -Raw | ConvertFrom-Json
-if ($manifest.domain -ne 'powermesh_energy' -or $manifest.version -ne '0.9.9') {
-    throw 'Expected the powermesh_energy 0.9.9 baseline.'
+if ($manifest.domain -ne 'powermesh_energy' -or $manifest.version -ne '0.9.11') {
+    throw 'Expected the powermesh_energy 0.9.11 baseline.'
 }
 $const = Get-Content -LiteralPath (Join-Path $component 'const.py') -Raw
 $versionPattern = '(?m)^VERSION:\s*Final\s*=\s*"' + [regex]::Escape($manifest.version) + '"\s*$'
@@ -27,7 +27,7 @@ foreach ($file in Get-ChildItem -LiteralPath $component -Recurse -Force) {
     $relative = [IO.Path]::GetRelativePath($root, $file.FullName).Replace('\', '/')
     if ($relative -match '/__pycache__/' -or $file.Extension -notin @('.py', '.json', '.js', '.yaml')) { continue }
     if ($file.Extension -eq '.yaml' -and $relative -ne 'custom_components/powermesh_energy/services.yaml') { throw 'Only services.yaml is allowed as YAML input.' }
-    if ($file.Extension -eq '.js' -and $relative -ne 'custom_components/powermesh_energy/frontend/powermesh-energy-card.js') { throw 'Only the dashboard card JavaScript is allowed.' }
+    if ($file.Extension -eq '.js' -and $relative -notin @('custom_components/powermesh_energy/frontend/powermesh-energy-card.js', 'custom_components/powermesh_energy/frontend/powermesh-uplot.js', 'custom_components/powermesh_energy/frontend/uplot.min.js')) { throw 'Only the dashboard card JavaScript is allowed.' }
     if ($relative -match '/\.' -or $file.Name -eq 'secrets.json') { throw 'Hidden or secret files are not component inputs.' }
     $files.Add($relative)
 }
