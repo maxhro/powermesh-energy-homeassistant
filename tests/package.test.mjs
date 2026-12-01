@@ -10,6 +10,24 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const component = 'custom_components/powermesh_energy';
 const version = JSON.parse(readFileSync(join(root, component, 'manifest.json'), 'utf8')).version;
 
+test('German and English translations cover the source strings and placeholders', () => {
+  const flatten = (value, prefix = '') => Object.entries(value).flatMap(([key, item]) =>
+    item !== null && typeof item === 'object'
+      ? flatten(item, `${prefix}${key}.`)
+      : [[`${prefix}${key}`, item]]);
+  const readStrings = (file) => new Map(flatten(JSON.parse(readFileSync(join(root, component, file), 'utf8'))));
+  const source = readStrings('strings.json');
+  const german = readStrings('translations/de.json');
+  const english = readStrings('translations/en.json');
+  for (const translation of [german, english]) {
+    assert.deepEqual([...translation.keys()].sort(), [...source.keys()].sort());
+    for (const [key, value] of source) {
+      const placeholders = (text) => [...text.matchAll(/\{[a-zA-Z_][a-zA-Z0-9_]*\}/g)].map((match) => match[0]).sort();
+      assert.deepEqual(placeholders(translation.get(key)), placeholders(value), key);
+    }
+  }
+});
+
 function fixture(t) {
   const work = join(root, 'tests', `.package-${randomUUID()}`);
   mkdirSync(work);
@@ -19,6 +37,9 @@ function fixture(t) {
     [`${component}/manifest.json`]: JSON.stringify({ domain: 'powermesh_energy', version }),
     [`${component}/const.py`]: `VERSION: Final = "${version}"\n`,
     [`${component}/__init__.py`]: '',
+    [`${component}/brand/icon.png`]: 'synthetic icon',
+    [`${component}/brand/icon@2x.png`]: 'synthetic high-resolution icon',
+    [`${component}/private.png`]: 'never package',
     [`${component}/translations/de.json`]: '{}',
     [`${component}/frontend/powermesh-energy-card.js`]: 'export const synthetic = true;',
     [`${component}/__pycache__/cached.py`]: 'never package',
@@ -63,7 +84,7 @@ test('manual-install ZIP includes exactly component sources and license without 
   assert.equal(built.status, 0, built.stderr);
   const path = join(work, `dist/powermesh-energy-homeassistant-${version}.zip`);
   assert.deepEqual(zipNames(path), [
-    `${component}/__init__.py`, `${component}/const.py`, `${component}/frontend/powermesh-energy-card.js`, `${component}/manifest.json`,
+    `${component}/__init__.py`, `${component}/brand/icon.png`, `${component}/brand/icon@2x.png`, `${component}/const.py`, `${component}/frontend/powermesh-energy-card.js`, `${component}/manifest.json`,
     `${component}/translations/de.json`, 'LICENSE',
   ]);
   const original = readFileSync(path);
@@ -105,14 +126,38 @@ const {
   smoothHistory, powerHistoryGeometry, alignedHistoryData, formatMeterDigits, ferrarisSpeed, meterStyleConfig,
   VFD_SEGMENTS, renderVfdDigitSvg, PowermeshMeterCard, PowermeshMeterCardEditor,
   PowermeshEnergyCard, PowermeshAnomalyCard, PowermeshHistoryPlot, energyHistorySources, historySeriesSummary,
-  nativeHistoryBand, historyMarkerIndices,
+  nativeHistoryBand, historyMarkerIndices, historyAreaGradient,
   resolveGridImportPower, simulateDiscPhysics, extractWatts, isPowerSensor,
   estimatePowerFromEnergyChanges, computeFerrarisDrumPositions, ferrarisSerialNumber,
-  drawFerrarisDiscCanvas,
+  drawFerrarisDiscCanvas, widgetLanguage, widgetText, widgetStatus,
 } = await import(`data:text/javascript;base64,${Buffer.from(cardSource).toString('base64')}`);
 const now = Date.parse('2026-11-05T12:00:00Z');
 const source = (value, unit = 'W', stamp = '2026-11-05T12:00:00Z') => ({
   state: value, attributes: { unit_of_measurement: unit }, last_updated: stamp,
+});
+
+test('widget language follows Home Assistant and defaults to German', () => {
+  assert.equal(widgetLanguage({ language: 'en-GB', locale: { language: 'de' } }), 'en');
+  assert.equal(widgetLanguage({ locale: { language: 'en-US' } }), 'en');
+  assert.equal(widgetLanguage({ language: 'de-AT' }), 'de');
+  assert.equal(widgetLanguage(undefined), 'de');
+});
+
+test('widget labels, dynamic statuses and history series support English without changing sensor names', () => {
+  const hass = { language: 'en', locale: { language: 'de-DE' } };
+  assert.equal(widgetText(hass, 'Powermesh Energie'), 'Powermesh Energy');
+  assert.equal(widgetText({ language: 'de' }, 'Powermesh Energie'), 'Powermesh Energie');
+  assert.equal(widgetStatus(hass, 'Veraltet · 15 min'), 'Stale · 15 min');
+  assert.equal(widgetStatus(hass, 'Vor 3 min'), '3 min ago');
+  assert.equal(widgetStatus(hass, 'Quellen prüfen · 1/2 verfügbar'), 'Check sources · 1/2 available');
+  assert.equal(widgetStatus(hass, 'Mittelwert aus 2 Sensoren · mindestens einer veraltet'), 'Average of 2 sensors · at least one stale');
+  assert.equal(widgetStatus(hass, 'Einspeisung · Gerade aktualisiert'), 'Grid export · Just updated');
+  const sources = energyHistorySources({ solar_power: 'sensor.solar' }, {
+    'sensor.solar': { attributes: { friendly_name: 'Dach' } },
+  }, hass);
+  assert.equal(sources[0].label, 'Solar power: Dach');
+  assert.equal(formatMeterDigits(123.4, 1, 6, 'en-US').formatted, '000123.4');
+  assert.equal(formatMeterDigits(123.4, 1, 6, 'de-DE').formatted, '000123,4');
 });
 
 test('local energy widget converts units and identifies missing, invalid, signed and stale sources', () => {
@@ -231,6 +276,24 @@ test('canvas history shares normalized units, smoothing, boundaries and explicit
   assert.deepEqual(alignedHistoryData(smoothed), [[0, 5, 10, 20], [0, 0, 5, 5]]);
   const unavailable = historyGeometry([{ unit: 'W', points: [[0, 50], [10, NaN]] }], 0, 20, 360, 156);
   assert.deepEqual(alignedHistoryData(unavailable), [[0, 10], [50, null]]);
+});
+
+test('history area fill retains a visible opacity floor across device-pixel plot dimensions', () => {
+  const stops = [];
+  const gradient = { addColorStop(offset, color) { stops.push([offset, color]); } };
+  let coordinates;
+  const plot = {
+    bbox: { top: 24, height: 480 },
+    ctx: { createLinearGradient(...args) { coordinates = args; return gradient; } },
+  };
+  assert.equal(historyAreaGradient(plot, 'rgb(181, 121, 18)', true), gradient);
+  assert.deepEqual(coordinates, [0, 24, 0, 504]);
+  assert.deepEqual(stops, [
+    [0, 'color-mix(in srgb, rgb(181, 121, 18) 36%, transparent)'],
+    [1, 'color-mix(in srgb, rgb(181, 121, 18) 12%, transparent)'],
+  ]);
+  assert.equal(historyAreaGradient(plot, '#b57912', false), null);
+  assert.equal(stops.length, 2);
 });
 
 test('native history band uses normalized limits without changing measured series or hiding gaps', () => {
@@ -556,7 +619,15 @@ test('powermesh-meter-card provides editor element, stub config and registers in
   assert.match(cardSource, /no-header/);
   assert.match(cardSource, /ferraris-drum-ribbon/);
   assert.match(cardSource, /type:\s*"powermesh-meter-card"/);
-  assert.match(cardSource, /name:\s*"Powermesh Zähler"/);
+  const entry = window.customCards.find((card) => card.type === 'powermesh-meter-card');
+  assert.equal(entry.name, 'Powermesh Zähler');
+  globalThis.document = { querySelector: () => ({ hass: { language: 'en' } }) };
+  try {
+    assert.equal(entry.name, 'Powermesh Meter');
+    assert.equal(PowermeshMeterCard.getStubConfig({ language: 'en', states: {} }).name, 'Grid import');
+  } finally {
+    delete globalThis.document;
+  }
   assert.match(cardSource, /customElements\.define\("powermesh-meter-card", PowermeshMeterCard\)/);
   assert.match(cardSource, /customElements\.define\("powermesh-meter-card-editor", PowermeshMeterCardEditor\)/);
 });

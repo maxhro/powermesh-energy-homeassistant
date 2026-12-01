@@ -8,6 +8,88 @@ if (typeof document !== "undefined") {
   });
 }
 
+export function widgetLanguage(hass) {
+  const language = hass?.language || hass?.locale?.language || "de";
+  return /^en(?:[-_]|$)/i.test(language) ? "en" : "de";
+}
+
+const widgetEnglish = {
+  "Solarleistung": "Solar power", "Netzbezug": "Grid import", "Einspeisung": "Grid export",
+  "Akkustand": "Battery charge", "Leistungsverbraucher": "Power consumers", "Laden": "Charging", "Entladen": "Discharging",
+  "Nicht verfügbar": "Unavailable", "Einheit prüfen": "Check unit", "Wert ungültig": "Invalid value",
+  "Akkustand prüfen": "Check battery charge", "Richtung prüfen": "Check direction", "Zeitpunkt unklar": "Invalid timestamp",
+  "Ausgeglichen": "Balanced", "Gerade aktualisiert": "Just updated", "Veraltet": "Stale",
+  "Quellen prüfen": "Check sources", "verfügbar": "available", "Quellen": "sources", "mindestens eine veraltet": "at least one stale",
+  "Mittelwert aus": "Average of", "Sensoren": "sensors", "mindestens einer veraltet": "at least one stale",
+  "Fläche anzeigen": "Show area", "Vergrößern": "Zoom in", "Verkleinern": "Zoom out", "Gesamten Zeitraum anzeigen": "Show entire period",
+  "Messreihe": "Series", "Zuletzt": "Latest", "Kurve ein-/ausblenden": "Show or hide series", "Aktueller Normalbereich": "Current normal range",
+  "Normalbereich": "Normal range", "Diagramm konnte nicht geladen werden. Dashboard bitte neu laden.": "Could not load chart. Reload the dashboard.",
+  "Konfiguration fehlt": "Configuration missing", "Bitte Sensoren auswählen": "Select sensors", "Bitte einen Leistungssensor auswählen": "Select a power sensor",
+  "Titel ungültig": "Invalid title", "Datenalter: 1 bis 1440 Minuten": "Stale after: 1 to 1440 minutes", "Verlaufszeitraum: 1 bis 48 Stunden": "History period: 1 to 48 hours",
+  "Glättung: 0 bis 60 Minuten": "Smoothing: 0 to 60 minutes", "Kurvenfarben: Bitte Hex-Farben im Format #RRGGBB verwenden": "Series colors: use hex colors in #RRGGBB format",
+  "Leistungsverlauf": "Power history", "Keine Leistungssensoren ausgewählt.": "No power sensors selected.",
+  "Verlauf wird geladen …": "Loading history …", "Verlauf nicht verfügbar.": "History unavailable.", "Keine Werte im gewählten Zeitraum.": "No values in the selected period.",
+  "Powermesh Energie": "Powermesh Energy", "Lokal": "Local", "Mittelwert": "Average", "Summe": "Sum",
+  "Kombinierter Netzfluss": "Combined grid power", "Batterieleistung": "Battery power",
+  "Titel": "Title", "Kopfbereich mit Titel anzeigen": "Show header and title", "Lokale Energieübersicht": "Local energy overview",
+  "Veraltet nach": "Stale after", "Leistung je Bereich summieren": "Sum power by area", "Akkustände mitteln": "Average battery charge",
+  "Kombinierter Netzsensor (ersetzt getrennte Sensoren)": "Combined grid sensor (replaces separate sensors)", "Negative Netzwerte bedeuten Einspeisung": "Negative grid values mean export",
+  "Batterieleistung (Laden/Entladen)": "Battery power (charge/discharge)", "Negative Batteriewerte bedeuten Entladen": "Negative battery values mean discharge",
+  "Leistungsverlauf anzeigen": "Show power history", "Verlaufszeitraum": "History period", "Glättung (0 = aus)": "Smoothing (0 = off)",
+  "Kurvenfarben": "Series colors", "Standardfarbe wiederherstellen": "Restore default color",
+  "Außerhalb des Normalbereichs": "Outside normal range", "Zählersprung (kurzzeitig gesunken)": "Counter glitch (temporary decrease)",
+  "Zählerstand gesunken": "Counter decreased", "Keine Werte": "No values", "Lernt": "Learning", "Wird geprüft": "Checking", "Auffällig": "Anomaly",
+  "Bestätigt": "Acknowledged", "Nicht unterstützt": "Unsupported", "Bitte den Sensor „Offene Auffälligkeiten“ auswählen": "Select the open anomalies sensor",
+  "Verlauf: 1 bis 48 Stunden": "History: 1 to 48 hours", "Zeitleiste: 1 bis 30 Tage": "Timeline: 1 to 30 days",
+  "Verlauf": "History", "Keine Werte im Zeitraum.": "No values in this period.", "mit Normalbereich": "with normal range",
+  "Zeitleiste": "Timeline", "Tage": "days", "Auffälligkeiten im Zeitraum": "anomalies in this period", "jetzt": "now",
+  "Verhalten": "Behaviour", "Datenqualität": "Data quality", "blass = beendet": "faded = resolved", "Bestätigen": "Acknowledge",
+  "seit": "since", "Normal": "Normal", "beendet": "resolved", "Lernfortschritt": "Learning progress", "Zählerprüfung": "Counter check",
+  "Powermesh Auffälligkeiten": "Powermesh Anomalies", "offen": "open", "Sensor „Offene Auffälligkeiten“ auswählen.": "Select the open anomalies sensor.",
+  "Auffälligkeiten": "Anomalies", "Keine offenen Auffälligkeiten.": "No open anomalies.", "Überwachte Sensoren": "Monitored sensors", "Zuletzt beendet": "Recently resolved",
+  "Offene Auffälligkeiten": "Open anomalies", "Überwachte Sensoren zeigen": "Show monitored sensors", "Beendete Auffälligkeiten zeigen": "Show resolved anomalies",
+  "Lernfortschritt als Balken": "Show learning progress bar", "Verlaufsdiagramm mit Normalbereich": "History chart with normal range",
+  "Zeitleiste der Auffälligkeiten": "Anomaly timeline", "Zeitleistenzeitraum": "Timeline period",
+  "Zähler": "Meter", "Powermesh Zähler": "Powermesh Meter", "Ungültige Kartenkonfiguration": "Invalid card configuration",
+  "Zähler-Sensor in den Karteneinstellungen auswählen.": "Select a meter sensor in the card settings.", "Stand": "Updated",
+  "Stillstand": "Stopped", "Rücklauf": "Reverse", "geschätzt": "estimated",
+  "Retro Ferraris (Rollenzählwerk & Drehscheibe)": "Retro Ferraris (rolling digits & disc)", "EBZ Digitalzähler (DD3 / mMe)": "EBZ digital meter (DD3 / mMe)",
+  "Kartentitel (optional)": "Card title (optional)", "Zähler-Sensor (z. B. Netzbezug, Solarerzeugung)": "Meter sensor (e.g. grid import, solar generation)",
+  "Bezeichnung / Name": "Label / name", "Visualisierungs-Stil": "Display style",
+  "Momentanleistung für Drehscheibe (optional, sonst aus Zähleränderung geschätzt)": "Disc power sensor (optional; otherwise estimated from meter changes)",
+  "Nachkommastellen (Standard: 1)": "Decimal places (default: 1)", "Zahlenwechsel animieren (Rollenzählwerk)": "Animate rolling digits",
+  "Drehscheibe drehen lassen (Retro Ferraris)": "Animate disc (Retro Ferraris)",
+  "Lokale Auffälligkeiten und Normalbereiche": "Local anomalies and normal ranges",
+  "Multistyle-Zählerkarte (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)": "Multi-style meter card (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)",
+};
+
+export function widgetText(hass, text) {
+  return widgetLanguage(hass) === "en" ? widgetEnglish[text] || text : text;
+}
+
+function cardPickerHass() {
+  return typeof document === "undefined" ? undefined : document.querySelector("home-assistant")?.hass;
+}
+
+function cardPickerText(text) {
+  return widgetText(cardPickerHass(), text);
+}
+
+export function widgetStatus(hass, status) {
+  if (widgetLanguage(hass) !== "en") return status;
+  return status.split(" · ").map((part) => {
+    let match = part.match(/^Vor (\d+) min$/);
+    if (match) return `${match[1]} min ago`;
+    match = part.match(/^(\d+\/\d+) verfügbar$/);
+    if (match) return `${match[1]} available`;
+    match = part.match(/^(\d+) Quellen$/);
+    if (match) return `${match[1]} sources`;
+    match = part.match(/^Mittelwert aus (\d+) Sensoren$/);
+    if (match) return `Average of ${match[1]} sensors`;
+    return widgetEnglish[part] || part;
+  }).join(" · ");
+}
+
 const roles = [
   ["solar_power", "Solarleistung", "mdi:solar-power", "#b57912"],
   ["grid_import_power", "Netzbezug", "mdi:transmission-tower-import", "#22766d"],
@@ -41,12 +123,12 @@ function extraHistoryColor(index) {
   }).join("")}`;
 }
 
-export function energyHistorySources(config, states) {
+export function energyHistorySources(config, states, hass) {
   const configured = states[config.entity]?.attributes?.roles || {};
   const sources = [];
   const add = (role, label, baseColor, entity, signedDirection) => {
     const name = states[entity]?.attributes?.friendly_name || entity;
-    sources.push({ role, label: `${label}: ${name}`, baseColor, entity, signedDirection, key: `${role}:${entity}` });
+    sources.push({ role, label: `${widgetText(hass, label)}: ${name}`, baseColor, entity, signedDirection, key: `${role}:${entity}` });
   };
   for (const [role, label, , color] of roles) {
     if (role === "battery_soc" || config.grid_power_entity && ["grid_import_power", "grid_export_power"].includes(role)) continue;
@@ -273,7 +355,8 @@ function loadPowermeshUPlot() {
   return powermeshUPlot;
 }
 
-function renderHistoryChart(container, geometry, series, description, previous) {
+function renderHistoryChart(container, geometry, series, description, previous, hass) {
+  geometry.widgetHass = hass;
   if (typeof HTMLCanvasElement === "undefined") {
     return renderHistoryChartSvg(container, geometry, description);
   }
@@ -301,6 +384,7 @@ export class PowermeshHistoryPlot extends HTMLElement {
   connectedCallback() {
     if (!this.geometry || this._plot) return;
     const geometry = this.geometry;
+    const text = (value) => widgetText(geometry.widgetHass, value);
     this.settings ||= { area: true, range: null, hidden: [] };
     const savedRange = this.settings.range;
     const savedHidden = [...this.settings.hidden];
@@ -329,20 +413,20 @@ export class PowermeshHistoryPlot extends HTMLElement {
       this._plot.setScale("x", { min: start, max: start + span });
     };
     let area = this.settings.area;
-    const areaButton = tool("mdi:chart-areaspline", "Fläche anzeigen", () => {
+    const areaButton = tool("mdi:chart-areaspline", text("Fläche anzeigen"), () => {
       area = !area;
       this.settings.area = area;
       areaButton.setAttribute("aria-pressed", String(area));
       this._plot.redraw(true, false);
     });
     areaButton.setAttribute("aria-pressed", String(area));
-    const zoomIn = tool("mdi:magnify-plus-outline", "Vergrößern", () => zoom(.5));
-    const zoomOut = tool("mdi:magnify-minus-outline", "Verkleinern", () => zoom(2));
-    const reset = tool("mdi:restore", "Gesamten Zeitraum anzeigen", () => this._plot.setScale("x", { min: geometry.start, max: geometry.end }));
+    const zoomIn = tool("mdi:magnify-plus-outline", text("Vergrößern"), () => zoom(.5));
+    const zoomOut = tool("mdi:magnify-minus-outline", text("Verkleinern"), () => zoom(2));
+    const reset = tool("mdi:restore", text("Gesamten Zeitraum anzeigen"), () => this._plot.setScale("x", { min: geometry.start, max: geometry.end }));
     toolbar.append(readout, tools);
     const legend = el("div", "history-series-list");
     const tableHead = el("div", "history-table-head");
-    tableHead.append(el("span", null, "Messreihe"), el("span", null, "Zuletzt"), el("span", "history-series-stat", "Min"), el("span", "history-series-stat", "Max"));
+    tableHead.append(el("span", null, text("Messreihe")), el("span", null, text("Zuletzt")), el("span", "history-series-stat", "Min"), el("span", "history-series-stat", "Max"));
     legend.append(tableHead);
     const tooltip = el("div", "history-tooltip");
     tooltip.hidden = true;
@@ -371,7 +455,7 @@ export class PowermeshHistoryPlot extends HTMLElement {
       const button = el("button", "history-series");
       button.type = "button";
       button.setAttribute("aria-pressed", "true");
-      button.title = `${item.label}: Kurve ein-/ausblenden`;
+      button.title = `${item.label}: ${text("Kurve ein-/ausblenden")}`;
       const swatch = el("span", "history-legend-swatch");
       swatch.style.backgroundColor = item.color;
       const value = el("span", "history-series-value");
@@ -409,7 +493,7 @@ export class PowermeshHistoryPlot extends HTMLElement {
       const bandKey = el("div", "history-band-key");
       const swatch = el("span", "history-legend-swatch");
       swatch.style.backgroundColor = "rgba(45, 180, 160, .6)";
-      bandKey.append(swatch, el("span", null, `Aktueller Normalbereich ${format(geometry.band[0])} – ${format(geometry.band[1])}`));
+      bandKey.append(swatch, el("span", null, `${text("Aktueller Normalbereich")} ${format(geometry.band[0])} – ${format(geometry.band[1])}`));
       this.append(bandKey);
     }
     const nativeBand = nativeHistoryBand(geometry);
@@ -449,13 +533,7 @@ export class PowermeshHistoryPlot extends HTMLElement {
             fill: theme.getPropertyValue("--card-background-color").trim() || "#fff",
             filter: (plot) => historyMarkerIndices(item.points, data[0], plot.scales.x.min, plot.scales.x.max),
           },
-          fill: (plot) => {
-            if (!area) return null;
-            const gradient = plot.ctx.createLinearGradient(0, plot.bbox.top, 0, plot.bbox.top + plot.bbox.height);
-            gradient.addColorStop(0, `color-mix(in srgb, ${colors[index]} 28%, transparent)`);
-            gradient.addColorStop(1, "transparent");
-            return gradient;
-          },
+          fill: (plot) => historyAreaGradient(plot, colors[index], area),
         })), ...nativeBand.series],
         bands: nativeBand.bands,
         scales: { x: { time: true, range: (_plot, min, max) => [Math.max(geometry.start, min), Math.min(geometry.end, max)] }, y: { range: [geometry.minValue, geometry.maxValue] } },
@@ -498,7 +576,7 @@ export class PowermeshHistoryPlot extends HTMLElement {
       this._resize?.disconnect();
       this._plot?.destroy();
       this._plot = null;
-      this.replaceChildren(el("div", "history-empty", "Diagramm konnte nicht geladen werden. Dashboard bitte neu laden."));
+      this.replaceChildren(el("div", "history-empty", text("Diagramm konnte nicht geladen werden. Dashboard bitte neu laden.")));
     }
   }
 
@@ -507,6 +585,14 @@ export class PowermeshHistoryPlot extends HTMLElement {
     this._plot?.destroy();
     this._plot = null;
   }
+}
+
+export function historyAreaGradient(plot, color, enabled) {
+  if (!enabled) return null;
+  const gradient = plot.ctx.createLinearGradient(0, plot.bbox.top, 0, plot.bbox.top + plot.bbox.height);
+  gradient.addColorStop(0, `color-mix(in srgb, ${color} 36%, transparent)`);
+  gradient.addColorStop(1, `color-mix(in srgb, ${color} 12%, transparent)`);
+  return gradient;
 }
 
 export function nativeHistoryBand(geometry) {
@@ -579,7 +665,7 @@ function renderHistoryChartSvg(container, geometry, description) {
     chart.append(svg("path", { class: "energy-line", d: line.path, stroke: line.color }));
     addLegendItem(line.label, line.color);
   });
-  if (geometry.bandTop != null) addLegendItem("Normalbereich", "var(--history-band-color)");
+  if (geometry.bandTop != null) addLegendItem(widgetText(geometry.widgetHass, "Normalbereich"), "var(--history-band-color)");
   container.append(chart, legend);
   return container;
 }
@@ -627,33 +713,34 @@ export class PowermeshEnergyCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || typeof config !== "object") throw new Error("Konfiguration fehlt");
+    const text = (value) => widgetText(this._hass || cardPickerHass(), value);
+    if (!config || typeof config !== "object") throw new Error(text("Konfiguration fehlt"));
     for (const key of ["entity", ...roles.map(([role]) => role)]) {
       const selected = config[key];
       const entities = typeof selected === "string" ? [selected] : Array.isArray(selected) ? selected : selected == null || selected === "" ? [] : null;
       if (entities === null || entities.some((entity) => typeof entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(entity))) {
-        throw new Error("Bitte Sensoren auswählen");
+        throw new Error(text("Bitte Sensoren auswählen"));
       }
     }
     for (const key of ["grid_power_entity", "battery_power_entity"]) {
       const entity = config[key];
       if (entity != null && entity !== "" && (typeof entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(entity))) {
-        throw new Error("Bitte einen Leistungssensor auswählen");
+        throw new Error(text("Bitte einen Leistungssensor auswählen"));
       }
     }
-    if (config.title != null && (typeof config.title !== "string" || config.title.length > 120)) throw new Error("Titel ungültig");
+    if (config.title != null && (typeof config.title !== "string" || config.title.length > 120)) throw new Error(text("Titel ungültig"));
     if (config.stale_after != null && (!Number.isInteger(config.stale_after) || config.stale_after < 1 || config.stale_after > 1440)) {
-      throw new Error("Datenalter: 1 bis 1440 Minuten");
+      throw new Error(text("Datenalter: 1 bis 1440 Minuten"));
     }
     if (config.history_hours != null && (!Number.isInteger(config.history_hours) || config.history_hours < 1 || config.history_hours > 48)) {
-      throw new Error("Verlaufszeitraum: 1 bis 48 Stunden");
+      throw new Error(text("Verlaufszeitraum: 1 bis 48 Stunden"));
     }
     if (config.smoothing_minutes != null && (!Number.isInteger(config.smoothing_minutes) || config.smoothing_minutes < 0 || config.smoothing_minutes > 60)) {
-      throw new Error("Glättung: 0 bis 60 Minuten");
+      throw new Error(text("Glättung: 0 bis 60 Minuten"));
     }
     if (config.history_colors != null && (typeof config.history_colors !== "object" || Array.isArray(config.history_colors)
       || Object.values(config.history_colors).some((color) => typeof color !== "string" || !HISTORY_HEX_COLOR.test(color)))) {
-      throw new Error("Kurvenfarben: Bitte Hex-Farben im Format #RRGGBB verwenden");
+      throw new Error(text("Kurvenfarben: Bitte Hex-Farben im Format #RRGGBB verwenden"));
     }
     this._config = { ...HISTORY_DEFAULTS, ...config };
     this.render();
@@ -696,17 +783,18 @@ export class PowermeshEnergyCard extends HTMLElement {
   _renderPowerHistory(sources, language) {
     const section = el("section", "history-section");
     const smoothing = this._config.smoothing_minutes;
-    section.append(historyHeading("Leistungsverlauf", this._config));
+    const text = (value) => widgetText(this._hass, value);
+    section.append(historyHeading(text("Leistungsverlauf"), this._config, this._hass));
     if (!sources.length) {
-      section.append(el("div", "history-empty", "Keine Leistungssensoren ausgewählt."));
+      section.append(el("div", "history-empty", text("Keine Leistungssensoren ausgewählt.")));
       return section;
     }
     if (this._historyLoading || !this._powerHistory) {
-      section.append(el("div", "history-empty", "Verlauf wird geladen …"));
+      section.append(el("div", "history-empty", text("Verlauf wird geladen …")));
       return section;
     }
     if (this._powerHistory.error) {
-      section.append(el("div", "history-empty", "Verlauf nicht verfügbar."));
+      section.append(el("div", "history-empty", text("Verlauf nicht verfügbar.")));
       return section;
     }
     const series = sources.map((source) => {
@@ -726,11 +814,12 @@ export class PowermeshEnergyCard extends HTMLElement {
     });
     const geometry = powerHistoryGeometry(series, this._powerHistory.start, this._powerHistory.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, smoothing * 60, language);
     if (!geometry) {
-      section.append(el("div", "history-empty", "Keine Werte im gewählten Zeitraum."));
+      section.append(el("div", "history-empty", text("Keine Werte im gewählten Zeitraum.")));
       return section;
     }
     const chartContainer = el("div", "history-chart");
-    renderHistoryChart(chartContainer, geometry, series, `Leistungsverlauf der letzten ${this._config.history_hours} Stunden`, this.shadowRoot.querySelector?.("powermesh-history-plot"));
+    const description = widgetLanguage(this._hass) === "en" ? `Power history for the last ${this._config.history_hours} hours` : `Leistungsverlauf der letzten ${this._config.history_hours} Stunden`;
+    renderHistoryChart(chartContainer, geometry, series, description, this.shadowRoot.querySelector?.("powermesh-history-plot"), this._hass);
     section.append(chartContainer);
     return section;
   }
@@ -741,11 +830,14 @@ export class PowermeshEnergyCard extends HTMLElement {
     const cardEl = this.shadowRoot.querySelector("ha-card");
     if (cardEl) cardEl.classList.toggle("no-header", !showHeader);
     const focusedRole = this.shadowRoot.activeElement?.dataset.key;
-    this.shadowRoot.querySelector("h2").textContent = this._config.title || "Powermesh Energie";
+    const text = (value) => widgetText(this._hass, value);
+    this.shadowRoot.querySelector("h2").textContent = this._config.title || text("Powermesh Energie");
+    const local = this.shadowRoot.querySelector(".local");
+    if (local) local.textContent = text("Lokal");
     const configured = this._hass.states[this._config.entity]?.attributes?.roles || {};
     const combinedGrid = Boolean(this._config.grid_power_entity);
     const sources = this._config.show_history
-      ? energyHistorySources(this._config, this._hass.states).filter(({ entity }) => this._hass.states[entity])
+      ? energyHistorySources(this._config, this._hass.states, this._hass).filter(({ entity }) => this._hass.states[entity])
       : [];
     if (this._config.show_history && sources.length) this._loadPowerHistory(sources);
     const children = configuredEnergyRoles(this._config, configured)
@@ -753,7 +845,8 @@ export class PowermeshEnergyCard extends HTMLElement {
       .flatMap(([role, label, icon, color]) => {
       const entities = roleEntities(this._config, configured, role);
       const grouped = this._config.sum_by_area && role !== "battery_soc" || this._config.average_battery_soc && role === "battery_soc";
-      const aggregationLabel = role === "battery_soc" ? "Mittelwert" : "Summe";
+      label = text(label);
+      const aggregationLabel = text(role === "battery_soc" ? "Mittelwert" : "Summe");
       const aggregate = role === "battery_soc" ? averagedSourceValue : summedSourceValue;
       const groups = grouped ? [[null, aggregate(entities.map((entity) => this._hass.states[entity]), role, Date.now(), this._config.stale_after ?? 15)]] : entities.map((entity) => [entity, sourceValue(this._hass.states[entity], role, Date.now(), this._config.stale_after ?? 15)]);
       return groups.map(([entity, result], index) => {
@@ -765,7 +858,7 @@ export class PowermeshEnergyCard extends HTMLElement {
       metric.style.setProperty("--metric-color", color);
       if (state) {
         metric.type = "button";
-        metric.title = `${label}: ${state.attributes?.friendly_name || entity}`;
+        metric.title = `${text(label)}: ${state.attributes?.friendly_name || entity}`;
         metric.addEventListener("click", () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true })));
       }
       const heading = document.createElement("span");
@@ -775,7 +868,7 @@ export class PowermeshEnergyCard extends HTMLElement {
       heading.append(symbol, document.createTextNode(grouped ? `${label} · ${aggregationLabel}` : label));
       const sourceName = document.createElement("span");
       sourceName.className = "source-name";
-      sourceName.textContent = grouped ? `${entities.length} Sensoren` : state?.attributes?.friendly_name || entity;
+      sourceName.textContent = grouped ? `${entities.length} ${text("Sensoren")}` : state?.attributes?.friendly_name || entity;
       const value = document.createElement("span");
       value.className = "number";
       value.textContent = result.value == null ? "–" : new Intl.NumberFormat(this._hass.locale?.language || "de", { maximumFractionDigits: result.unit === "kW" ? 2 : 0 }).format(result.value);
@@ -785,7 +878,7 @@ export class PowermeshEnergyCard extends HTMLElement {
       value.append(unit);
       const status = document.createElement("span");
       status.className = "status";
-      status.textContent = result.status;
+      status.textContent = widgetStatus(this._hass, result.status);
       metric.append(heading, sourceName, value, status);
       return metric;
       });
@@ -801,14 +894,14 @@ export class PowermeshEnergyCard extends HTMLElement {
       metric.style.setProperty("--metric-color", color);
       if (state) {
         metric.type = "button";
-        metric.title = `${label}: ${state.attributes?.friendly_name || entity}`;
+        metric.title = `${text(label)}: ${state.attributes?.friendly_name || entity}`;
         metric.addEventListener("click", () => this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true })));
       }
       const heading = document.createElement("span");
       heading.className = "label";
       const symbol = document.createElement("ha-icon");
       symbol.setAttribute("icon", icon);
-      heading.append(symbol, document.createTextNode(label));
+      heading.append(symbol, document.createTextNode(text(label)));
       const sourceName = document.createElement("span");
       sourceName.className = "source-name";
       sourceName.textContent = state?.attributes?.friendly_name || entity;
@@ -821,7 +914,7 @@ export class PowermeshEnergyCard extends HTMLElement {
       value.append(unit);
       const status = document.createElement("span");
       status.className = "status";
-      status.textContent = result.status;
+      status.textContent = widgetStatus(this._hass, result.status);
       metric.append(heading, sourceName, value, status);
       return metric;
     };
@@ -896,12 +989,12 @@ export class PowermeshEnergyCardEditor extends HTMLElement {
       { name: "history_hours", selector: { number: { min: 1, max: 48, mode: "box", unit_of_measurement: "h" } } },
       { name: "smoothing_minutes", selector: { number: { min: 0, max: 60, mode: "box", unit_of_measurement: "min" } } },
     ];
-    this._form.computeLabel = ({ name }) => ({
+    this._form.computeLabel = ({ name }) => widgetText(this._hass, ({
       title: "Titel", show_header: "Kopfbereich mit Titel anzeigen", entity: "Lokale Energieübersicht", stale_after: "Veraltet nach", sum_by_area: "Leistung je Bereich summieren", average_battery_soc: "Akkustände mitteln",
       grid_power_entity: "Kombinierter Netzsensor (ersetzt getrennte Sensoren)", grid_negative_is_export: "Negative Netzwerte bedeuten Einspeisung",
       battery_power_entity: "Batterieleistung (Laden/Entladen)", battery_negative_is_discharge: "Negative Batteriewerte bedeuten Entladen",
       show_history: "Leistungsverlauf anzeigen", history_hours: "Verlaufszeitraum", smoothing_minutes: "Glättung (0 = aus)",
-    })[name] || roles.find(([role]) => role === name)?.[1] || name;
+    })[name] || roles.find(([role]) => role === name)?.[1] || name);
     this._form.addEventListener("value-changed", (event) => {
       event.stopPropagation();
       this._config = { ...this._config, ...event.detail.value };
@@ -937,6 +1030,7 @@ export class PowermeshEnergyCardEditor extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._form.hass = hass;
+    this._colorFields.querySelector("legend").textContent = widgetText(hass, "Kurvenfarben");
     this._renderHistoryColors();
   }
 
@@ -956,7 +1050,7 @@ export class PowermeshEnergyCardEditor extends HTMLElement {
   }
 
   _renderHistoryColors() {
-    const sources = this._config?.show_history ? energyHistorySources(this._config, this._hass?.states || {}) : [];
+    const sources = this._config?.show_history ? energyHistorySources(this._config, this._hass?.states || {}, this._hass) : [];
     this._colorFields.hidden = !sources.length;
     const signature = JSON.stringify(sources.map(({ key, label }) => [key, label]));
     if (this._colorRowsSignature !== signature) {
@@ -971,7 +1065,7 @@ export class PowermeshEnergyCardEditor extends HTMLElement {
         fieldLabel.htmlFor = input.id;
         const reset = el("button");
         reset.type = "button";
-        reset.title = "Standardfarbe wiederherstellen";
+        reset.title = widgetText(this._hass, "Standardfarbe wiederherstellen");
         reset.setAttribute("aria-label", `${reset.title}: ${label}`);
         const icon = el("ha-icon");
         icon.setAttribute("icon", "mdi:restore");
@@ -1161,10 +1255,12 @@ export function historyGeometry(series, start, end, width, height, smoothingSeco
   return { left, right, top, bottom, grid, ticks, lines, minValue, maxValue, start, end, language, power, series: normalized, band: hasBand ? band : null, bandTop: hasBand ? y(band[1]) : null, bandBottom: hasBand ? y(band[0]) : null };
 }
 
-function historyHeading(title, config) {
+function historyHeading(title, config, hass) {
   const heading = el("div", "history-heading");
   const smoothing = config.smoothing_minutes;
-  const caption = `Letzte ${config.history_hours} h${smoothing ? ` · geglättet ${smoothing} min` : ""}`;
+  const caption = widgetLanguage(hass) === "en"
+    ? `Last ${config.history_hours} h${smoothing ? ` · smoothed ${smoothing} min` : ""}`
+    : `Letzte ${config.history_hours} h${smoothing ? ` · geglättet ${smoothing} min` : ""}`;
   heading.append(el("h3", null, title), el("span", "history-caption", caption));
   return heading;
 }
@@ -1275,19 +1371,20 @@ export class PowermeshAnomalyCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || typeof config !== "object") throw new Error("Konfiguration fehlt");
+    const text = (value) => widgetText(this._hass || cardPickerHass(), value);
+    if (!config || typeof config !== "object") throw new Error(text("Konfiguration fehlt"));
     if (config.entity != null && config.entity !== "" && (typeof config.entity !== "string" || !/^sensor\.[a-z0-9_]+$/.test(config.entity))) {
-      throw new Error("Bitte den Sensor „Offene Auffälligkeiten“ auswählen");
+      throw new Error(text("Bitte den Sensor „Offene Auffälligkeiten“ auswählen"));
     }
-    if (config.title != null && (typeof config.title !== "string" || config.title.length > 120)) throw new Error("Titel ungültig");
+    if (config.title != null && (typeof config.title !== "string" || config.title.length > 120)) throw new Error(text("Titel ungültig"));
     if (config.history_hours != null && (!Number.isInteger(config.history_hours) || config.history_hours < 1 || config.history_hours > 48)) {
-      throw new Error("Verlauf: 1 bis 48 Stunden");
+      throw new Error(text("Verlauf: 1 bis 48 Stunden"));
     }
     if (config.smoothing_minutes != null && (!Number.isInteger(config.smoothing_minutes) || config.smoothing_minutes < 0 || config.smoothing_minutes > 60)) {
-      throw new Error("Glättung: 0 bis 60 Minuten");
+      throw new Error(text("Glättung: 0 bis 60 Minuten"));
     }
     if (config.timeline_days != null && (!Number.isInteger(config.timeline_days) || config.timeline_days < 1 || config.timeline_days > 30)) {
-      throw new Error("Zeitleiste: 1 bis 30 Tage");
+      throw new Error(text("Zeitleiste: 1 bis 30 Tage"));
     }
     this._config = { ...ANOMALY_DEFAULTS, ...config };
     this.render();
@@ -1338,26 +1435,27 @@ export class PowermeshAnomalyCard extends HTMLElement {
 
   _renderMonitorHistory(monitor, language) {
     const container = el("div", "monitor-history");
-    container.append(historyHeading("Verlauf", this._config));
+    const text = (value) => widgetText(this._hass, value);
+    container.append(historyHeading(text("Verlauf"), this._config, this._hass));
     const message = (text) => {
       container.append(el("div", "history-empty", text));
       return container;
     };
     const history = this._history;
     if (!history || this._historyKey?.split("|")[1]?.split(",").includes(monitor.entity_id) !== true) {
-      return message("Verlauf wird geladen …");
+      return message(text("Verlauf wird geladen …"));
     }
-    if (history.error) return message("Verlauf nicht verfügbar.");
+    if (history.error) return message(text("Verlauf nicht verfügbar."));
     const label = monitor.name || monitor.entity_id;
     const series = [{ label, unit: monitor.unit, color: "var(--primary-color)", points: history.series[monitor.entity_id] || [] }];
     const band = monitor.kind === "baseline" ? [monitor.band_low, monitor.band_high] : undefined;
     const geometryForUnit = monitor.unit === "W" || monitor.unit === "kW" ? powerHistoryGeometry : historyGeometry;
     const geometry = geometryForUnit(series, history.start, history.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, this._config.smoothing_minutes * 60, language, { signed: true, band });
-    if (!geometry) return message("Keine Werte im Zeitraum.");
+    if (!geometry) return message(text("Keine Werte im Zeitraum."));
     const chartContainer = el("div", "history-chart");
-    const description = `Verlauf: ${label}${geometry.bandTop != null ? " mit Normalbereich" : ""}`;
+    const description = `${text("Verlauf")}: ${label}${geometry.bandTop != null ? ` ${text("mit Normalbereich")}` : ""}`;
     const previous = [...(this.shadowRoot.querySelectorAll?.("powermesh-history-plot") || [])].find((plot) => plot.description === description);
-    renderHistoryChart(chartContainer, geometry, series, description, previous);
+    renderHistoryChart(chartContainer, geometry, series, description, previous, this._hass);
     container.append(chartContainer);
     return container;
 
@@ -1368,65 +1466,68 @@ export class PowermeshAnomalyCard extends HTMLElement {
     const end = Date.now() / 1000;
     const start = end - this._config.timeline_days * 86400;
     const section = el("section");
-    section.append(el("h3", null, `Zeitleiste (${this._config.timeline_days} Tage)`));
+    const text = (value) => widgetText(this._hass, value);
+    section.append(el("h3", null, `${text("Zeitleiste")} (${this._config.timeline_days} ${text("Tage")})`));
     const bar = el("div", "timeline");
     bar.setAttribute("role", "img");
     const segments = timelineSegments(findings, start, end);
-    bar.setAttribute("aria-label", `${segments.length} Auffälligkeiten im Zeitraum`);
+    bar.setAttribute("aria-label", `${segments.length} ${text("Auffälligkeiten im Zeitraum")}`);
     findings.forEach((finding) => {
       const [segment] = timelineSegments([finding], start, end);
       if (!segment) return;
       const span = el("span", `${segment.category === "data_quality" ? "data_quality" : "behavior"}${segment.open ? "" : " done"}`);
       span.style.left = `${segment.left}%`;
       span.style.width = `${segment.width}%`;
-      span.title = `${finding.name || finding.entity_id}: ${findingTexts[finding.type] || finding.type}, ${formatTime(finding.since, language)}`;
+      span.title = `${finding.name || finding.entity_id}: ${text(findingTexts[finding.type] || finding.type)}, ${formatTime(finding.since, language)}`;
       bar.append(span);
     });
     const axis = el("div", "timeline-axis");
     const date = (seconds) => new Intl.DateTimeFormat(language, { dateStyle: "short" }).format(seconds * 1000);
-    axis.append(el("span", null, date(start)), el("span", null, "jetzt"));
+    axis.append(el("span", null, date(start)), el("span", null, text("jetzt")));
     const legend = el("div", "legend");
     const item = (category, text) => { const entry = el("span"); entry.append(el("i", category), document.createTextNode(text)); return entry; };
-    legend.append(item("behavior", "Verhalten"), item("data_quality", "Datenqualität"), el("span", null, "blass = beendet"));
+    legend.append(item("behavior", text("Verhalten")), item("data_quality", text("Datenqualität")), el("span", null, text("blass = beendet")));
     section.append(bar, axis, legend);
     return section;
   }
 
   _finding(finding, language) {
+    const text = (value) => widgetText(this._hass, value);
     const row = el("div", "finding");
     row.append(el("span", "name", finding.name || finding.entity_id));
     if (finding.acknowledged) {
-      row.append(el("span", "badge", "Bestätigt"));
+      row.append(el("span", "badge", text("Bestätigt")));
     } else {
-      const button = el("button", null, "Bestätigen");
+      const button = el("button", null, text("Bestätigen"));
       button.type = "button";
       button.addEventListener("click", () => this._acknowledge(finding.id));
       row.append(button);
     }
-    const parts = [findingTexts[finding.type] || finding.type, finding.area, `seit ${formatTime(finding.since, language)}`];
+    const parts = [text(findingTexts[finding.type] || finding.type), finding.area, `${text("seit")} ${formatTime(finding.since, language)}`];
     if (finding.type === "deviation" && Number.isFinite(finding.band_low)) {
-      parts.push(`Normal ${finding.band_low} – ${finding.band_high} ${finding.unit || ""}`.trim());
+      parts.push(`${text("Normal")} ${finding.band_low} – ${finding.band_high} ${finding.unit || ""}`.trim());
     }
-    if (finding.resolved) parts.push(`beendet ${formatTime(finding.resolved, language)}`);
+    if (finding.resolved) parts.push(`${text("beendet")} ${formatTime(finding.resolved, language)}`);
     row.append(el("span", "meta", parts.filter(Boolean).join(" · ")));
     return row;
   }
 
   _monitor(monitor, language) {
+    const text = (value) => widgetText(this._hass, value);
     const row = el("div", "monitor");
     const name = el("span", "name", monitor.name || monitor.entity_id);
     name.style.cursor = "pointer";
     name.addEventListener("click", () => this._moreInfo(monitor.entity_id));
     const [label, color] = statusTexts[monitor.status] || [monitor.status, "var(--secondary-text-color)"];
-    const badge = el("span", "badge", label);
+    const badge = el("span", "badge", text(label));
     badge.style.setProperty("--badge-color", color);
     row.append(name, badge);
     const state = this._hass.states[monitor.entity_id];
     const value = state && !["unknown", "unavailable"].includes(state.state) ? Number(state.state) : NaN;
     const parts = [monitor.area];
     if (Number.isFinite(value)) parts.push(`${new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value)} ${monitor.unit || ""}`.trim());
-    if (monitor.status === "learning" && Number.isFinite(monitor.learning)) parts.push(`Lernfortschritt ${Math.round(monitor.learning * 100)} %`);
-    if (monitor.kind === "counter") parts.push("Zählerprüfung");
+    if (monitor.status === "learning" && Number.isFinite(monitor.learning)) parts.push(`${text("Lernfortschritt")} ${Math.round(monitor.learning * 100)} %`);
+    if (monitor.kind === "counter") parts.push(text("Zählerprüfung"));
     row.append(el("span", "meta", parts.filter(Boolean).join(" · ")));
     if (this._config.show_learning_bar && monitor.status === "learning" && Number.isFinite(monitor.learning)) {
       const progress = el("div", "progress");
@@ -1434,7 +1535,7 @@ export class PowermeshAnomalyCard extends HTMLElement {
       progress.setAttribute("aria-valuemin", "0");
       progress.setAttribute("aria-valuemax", "100");
       progress.setAttribute("aria-valuenow", String(Math.round(monitor.learning * 100)));
-      progress.setAttribute("aria-label", "Lernfortschritt");
+      progress.setAttribute("aria-label", text("Lernfortschritt"));
       const fill = el("div");
       fill.style.width = `${Math.min(100, Math.max(0, monitor.learning * 100))}%`;
       progress.append(fill);
@@ -1443,7 +1544,7 @@ export class PowermeshAnomalyCard extends HTMLElement {
     const geometry = monitor.kind === "baseline" ? bandGeometry(value, monitor.band_low, monitor.band_high) : null;
     if (geometry) {
       const gauge = el("div", "gauge");
-      gauge.title = `Normalbereich ${monitor.band_low} – ${monitor.band_high} ${monitor.unit || ""}`.trim();
+      gauge.title = `${text("Normalbereich")} ${monitor.band_low} – ${monitor.band_high} ${monitor.unit || ""}`.trim();
       const band = el("div", "band");
       band.style.left = `${geometry.bandStart}%`;
       band.style.width = `${geometry.bandEnd - geometry.bandStart}%`;
@@ -1465,22 +1566,23 @@ export class PowermeshAnomalyCard extends HTMLElement {
     const cardEl = this.shadowRoot.querySelector("ha-card");
     if (cardEl) cardEl.classList.toggle("no-header", !showHeader);
     const language = this._hass.locale?.language || "de";
+    const text = (value) => widgetText(this._hass, value);
     const state = this._hass.states[this._config.entity];
     const attributes = state?.attributes || {};
-    this.shadowRoot.querySelector("h2").textContent = this._config.title || "Powermesh Auffälligkeiten";
+    this.shadowRoot.querySelector("h2").textContent = this._config.title || text("Powermesh Auffälligkeiten");
     const active = Number(state?.state) || 0;
     const count = this.shadowRoot.querySelector(".count");
-    count.textContent = state ? `${active} offen` : "";
+    count.textContent = state ? `${active} ${text("offen")}` : "";
     count.classList.toggle("alert", active > 0);
     const sections = [];
     if (!state) {
-      sections.push(el("div", "empty", "Sensor „Offene Auffälligkeiten“ auswählen."));
+      sections.push(el("div", "empty", text("Sensor „Offene Auffälligkeiten“ auswählen.")));
     } else {
       const findings = el("section");
-      findings.append(el("h3", null, "Auffälligkeiten"));
+      findings.append(el("h3", null, text("Auffälligkeiten")));
       const list = Array.isArray(attributes.findings) ? attributes.findings : [];
       if (list.length) list.forEach((finding) => findings.append(this._finding(finding, language)));
-      else findings.append(el("div", "empty", "Keine offenen Auffälligkeiten."));
+      else findings.append(el("div", "empty", text("Keine offenen Auffälligkeiten.")));
       sections.push(findings);
       const monitors = Array.isArray(attributes.monitors) ? attributes.monitors : [];
       if (this._config.show_monitors && this._config.show_history && monitors.length) {
@@ -1488,7 +1590,7 @@ export class PowermeshAnomalyCard extends HTMLElement {
       }
       if (this._config.show_monitors && monitors.length) {
         const section = el("section");
-        section.append(el("h3", null, "Überwachte Sensoren"));
+        section.append(el("h3", null, text("Überwachte Sensoren")));
         monitors.forEach((monitor) => section.append(this._monitor(monitor, language)));
         sections.push(section);
       }
@@ -1498,7 +1600,7 @@ export class PowermeshAnomalyCard extends HTMLElement {
         const details = el("details");
         details.open = this._recentOpen === true;
         details.addEventListener("toggle", () => { this._recentOpen = details.open; });
-        details.append(el("summary", null, `Zuletzt beendet (${recent.length})`));
+        details.append(el("summary", null, `${text("Zuletzt beendet")} (${recent.length})`));
         recent.forEach((finding) => details.append(this._finding({ ...finding, acknowledged: true }, language)));
         const section = el("section");
         section.append(details);
@@ -1527,11 +1629,11 @@ class PowermeshAnomalyCardEditor extends HTMLElement {
       { name: "show_timeline", selector: { boolean: {} } },
       { name: "timeline_days", selector: { number: { min: 1, max: 30, mode: "box", unit_of_measurement: "d" } } },
     ];
-    this._form.computeLabel = ({ name }) => ({
+    this._form.computeLabel = ({ name }) => widgetText(this._hass, ({
       title: "Titel", show_header: "Kopfbereich mit Titel anzeigen", entity: "Offene Auffälligkeiten", show_monitors: "Überwachte Sensoren zeigen", show_recent: "Beendete Auffälligkeiten zeigen",
       show_learning_bar: "Lernfortschritt als Balken", show_history: "Verlaufsdiagramm mit Normalbereich", history_hours: "Verlaufszeitraum", smoothing_minutes: "Glättung (0 = aus)",
       show_timeline: "Zeitleiste der Auffälligkeiten", timeline_days: "Zeitleistenzeitraum",
-    })[name] || name;
+    })[name] || name);
     this._form.addEventListener("value-changed", (event) => {
       event.stopPropagation();
       this._config = { ...this._config, ...event.detail.value };
@@ -1540,18 +1642,18 @@ class PowermeshAnomalyCardEditor extends HTMLElement {
     this.shadowRoot.append(this._form);
   }
   setConfig(config) { this._config = { ...ANOMALY_DEFAULTS, ...config }; this._form.data = this._config; }
-  set hass(hass) { this._form.hass = hass; }
+  set hass(hass) { this._hass = hass; this._form.hass = hass; }
 }
 
 if (!customElements.get("powermesh-anomaly-card")) customElements.define("powermesh-anomaly-card", PowermeshAnomalyCard);
 if (!customElements.get("powermesh-anomaly-card-editor")) customElements.define("powermesh-anomaly-card-editor", PowermeshAnomalyCardEditor);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((card) => card.type === "powermesh-anomaly-card")) {
-  window.customCards.push({ type: "powermesh-anomaly-card", name: "Powermesh Auffälligkeiten", description: "Lokale Auffälligkeiten und Normalbereiche", preview: true });
+  window.customCards.push({ type: "powermesh-anomaly-card", get name() { return cardPickerText("Powermesh Auffälligkeiten"); }, get description() { return cardPickerText("Lokale Auffälligkeiten und Normalbereiche"); }, preview: true });
 }
 window.customCards = window.customCards || [];
 if (!window.customCards.some((card) => card.type === "powermesh-energy-card")) {
-  window.customCards.push({ type: "powermesh-energy-card", name: "Powermesh Energie", description: "Lokale Energieübersicht", preview: true });
+  window.customCards.push({ type: "powermesh-energy-card", get name() { return cardPickerText("Powermesh Energie"); }, get description() { return cardPickerText("Lokale Energieübersicht"); }, preview: true });
 }
 
 
@@ -1569,7 +1671,7 @@ export const VFD_SEGMENTS = {
   "-": ["g"],
 };
 
-export function formatMeterDigits(value, decimals = 1, minIntegerDigits = 6) {
+export function formatMeterDigits(value, decimals = 1, minIntegerDigits = 6, language = "de") {
   if (value == null || !Number.isFinite(Number(value))) return null;
   const num = Number(value);
   const clampedDec = Math.max(0, Math.min(3, Math.round(Number(decimals) || 0)));
@@ -1605,7 +1707,7 @@ export function formatMeterDigits(value, decimals = 1, minIntegerDigits = 6) {
     intStr,
     decStr,
     clampedDec,
-    formatted: clampedDec > 0 ? `${intStr},${decStr}` : intStr,
+    formatted: clampedDec > 0 ? `${intStr}${new Intl.NumberFormat(language).formatToParts(1.1).find((part) => part.type === "decimal").value}${decStr}` : intStr,
     digits,
   };
 }
@@ -2697,7 +2799,7 @@ export class PowermeshMeterCard extends HTMLElement {
     )?.entity_id;
     return {
       entity: energyEntity || "",
-      name: "Netzbezug",
+      name: widgetText(hass, "Netzbezug"),
       style: "ferraris",
       decimals: 1,
       disk_power_entity: powerEntity || "",
@@ -2708,7 +2810,7 @@ export class PowermeshMeterCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config) throw new Error("Ungültige Kartenkonfiguration");
+    if (!config) throw new Error(widgetText(this._hass || cardPickerHass(), "Ungültige Kartenkonfiguration"));
     this._config = { show_header: true, animate_disc: true, ...config };
     this._render();
   }
@@ -2942,15 +3044,18 @@ export class PowermeshMeterCard extends HTMLElement {
     const showHeader = Boolean(this._config.show_header ?? this._config.show_title ?? true);
     if (cardEl) cardEl.classList.toggle("no-header", !showHeader);
 
-    const title = this._config.title || "Powermesh Zähler";
+    const text = (value) => widgetText(this._hass, value);
+    const title = this._config.title || text("Powermesh Zähler");
     const headerEl = this.shadowRoot.querySelector("header h2");
     if (headerEl) headerEl.textContent = title;
+    const badge = this.shadowRoot.querySelector(".mode-badge");
+    if (badge) badge.textContent = text("Zähler");
     const body = this.shadowRoot.querySelector(".meters-body");
     if (!body) return;
 
     const items = meterStyleConfig(this._config);
     if (!items.length) {
-      body.innerHTML = '<div class="meter-card-empty">Zähler-Sensor in den Karteneinstellungen auswählen.</div>';
+      body.replaceChildren(el("div", "meter-card-empty", text("Zähler-Sensor in den Karteneinstellungen auswählen.")));
       return;
     }
 
@@ -2959,11 +3064,11 @@ export class PowermeshMeterCard extends HTMLElement {
     const sections = items.map((item, idx) => {
       const state = this._hass?.states?.[item.entity];
       const style = item.style || "modern";
-      const name = item.name || state?.attributes?.friendly_name || item.entity || "Zähler";
+      const name = item.name || state?.attributes?.friendly_name || item.entity || text("Zähler");
       const unit = item.unit || state?.attributes?.unit_of_measurement || "kWh";
       const decimals = item.decimals != null ? item.decimals : 1;
       const rawVal = state && !["unknown", "unavailable"].includes(state.state) ? Number(state.state) : NaN;
-      const digits = formatMeterDigits(rawVal, decimals, 6);
+      const digits = formatMeterDigits(rawVal, decimals, 6, language);
 
       let powerWatts = null;
       let powerEstimated = false;
@@ -3047,31 +3152,32 @@ export class PowermeshMeterCard extends HTMLElement {
     const valText = digits ? digits.formatted : "–";
     display.append(el("span", "modern-value", valText), el("span", "modern-unit", unit));
     const meta = el("div", "modern-meta");
-    const stamp = state?.last_updated ? formatTime(state.last_updated, language) : "Nicht verfügbar";
-    meta.append(el("span", null, `Stand: ${stamp}`));
+    const stamp = state?.last_updated ? formatTime(state.last_updated, language) : widgetText(this._hass, "Nicht verfügbar");
+    meta.append(el("span", null, `${widgetText(this._hass, "Stand")}: ${stamp}`));
     card.append(header, display, meta);
     return card;
   }
 
   _formatFerrarisPowerInfo(item, speed) {
+    const text = (value) => widgetText(this._hass, value);
     const isExport = speed.active && speed.power < 0;
     const absW = Math.abs(Math.round(speed.power || 0));
     if (item.disk_power_entity) {
       const text = !speed.active
-        ? "0 W · Stillstand"
+        ? `0 W · ${text("Stillstand")}`
         : isExport
-          ? `–${absW} W · Rücklauf`
+          ? `–${absW} W · ${text("Rücklauf")}`
           : `${absW} W`;
       return { text, isExport, estimated: false };
     }
     if (speed.active) {
       const text = isExport
-        ? `~ –${absW} W · geschätzt`
-        : `~ ${absW} W · geschätzt`;
+        ? `~ –${absW} W · ${text("geschätzt")}`
+        : `~ ${absW} W · ${text("geschätzt")}`;
       return { text, isExport, estimated: true };
     }
     return {
-      text: speed.hasPowerValue ? "~ 0 W · Stillstand" : "0 W · Stillstand",
+      text: speed.hasPowerValue ? `~ 0 W · ${text("Stillstand")}` : `0 W · ${text("Stillstand")}`,
       isExport: false,
       estimated: true,
     };
@@ -3515,7 +3621,7 @@ export class PowermeshMeterCardEditor extends HTMLElement {
       { name: "animate_digits", selector: { boolean: {} } },
       { name: "animate_disc", selector: { boolean: {} } },
     ];
-    this._form.computeLabel = ({ name }) => ({
+    this._form.computeLabel = ({ name }) => widgetText(this._hass, ({
       title: "Kartentitel (optional)",
       show_header: "Kopfbereich mit Titel anzeigen",
       entity: "Zähler-Sensor (z. B. Netzbezug, Solarerzeugung)",
@@ -3525,7 +3631,7 @@ export class PowermeshMeterCardEditor extends HTMLElement {
       decimals: "Nachkommastellen (Standard: 1)",
       animate_digits: "Zahlenwechsel animieren (Rollenzählwerk)",
       animate_disc: "Drehscheibe drehen lassen (Retro Ferraris)",
-    })[name] || name;
+    })[name] || name);
     this._form.addEventListener("value-changed", (event) => {
       event.stopPropagation();
       this._config = { ...this._config, ...event.detail.value };
@@ -3540,7 +3646,24 @@ export class PowermeshMeterCardEditor extends HTMLElement {
   }
 
   set hass(hass) {
+    this._hass = hass;
     this._form.hass = hass;
+    const language = widgetLanguage(hass);
+    if (this._schemaLanguage === language) return;
+    this._schemaLanguage = language;
+    const style = this._form.schema.find((field) => field.name === "style");
+    if (style) {
+      const labels = {
+        ferraris: "Retro Ferraris (Rollenzählwerk & Drehscheibe)",
+        ebz: "EBZ Digitalzähler (DD3 / mMe)",
+      };
+      this._form.schema = this._form.schema.map((field) => field !== style ? field : {
+        ...field,
+        selector: { select: { ...field.selector.select, options: field.selector.select.options.map((option) => ({
+          ...option, label: labels[option.value] ? widgetText(hass, labels[option.value]) : option.label,
+        })) } },
+      });
+    }
   }
 }
 
@@ -3550,8 +3673,8 @@ window.customCards = window.customCards || [];
 if (!window.customCards.some((card) => card.type === "powermesh-meter-card")) {
   window.customCards.push({
     type: "powermesh-meter-card",
-    name: "Powermesh Zähler",
-    description: "Multistyle-Zählerkarte (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)",
+    get name() { return cardPickerText("Powermesh Zähler"); },
+    get description() { return cardPickerText("Multistyle-Zählerkarte (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)"); },
     preview: true,
   });
 }

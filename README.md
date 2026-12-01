@@ -3,7 +3,8 @@
 Lokale Erkennung von Auffälligkeiten für Home Assistant: Powermesh schlägt
 anhand deiner Bereiche, Labels und Geräte passende Sensoren vor, lernt deren
 Normalbereich und meldet ungewöhnliches Verhalten oder Datenprobleme – direkt
-in Home Assistant, ohne Konto und ohne Datenübertragung.
+in Home Assistant, ohne Konto und ohne Datenübertragung. Eine Energieübersicht
+und eine Zählerkarte ergänzen die lokalen Dashboard-Funktionen.
 
 > **Status: Prototyp.** Die Integration befindet sich in Entwicklung und kann
 > sich noch ändern. Sie ist nicht offiziell Teil von Home Assistant und wird
@@ -29,12 +30,21 @@ in Home Assistant, ohne Konto und ohne Datenübertragung.
   Sensor und Art. Bestätigte Abweichungen lassen den Normalbereich weiterlernen.
 - **Entitäten für Automationen:** Sensor **Offene Auffälligkeiten** und
   Binärsensor **Auffälligkeit** (Problem).
-- **Dashboard-Karten:** „Powermesh Auffälligkeiten“ mit offenen Meldungen,
-  Normalbereichen und Lernfortschritt sowie die lokale **Energieübersicht**
-  (Solarleistung, Netzbezug, Einspeisung, Akkustand).
+- **Dashboard-Karten:** „Powermesh Auffälligkeiten“ mit Meldungen und
+  Normalbereichen, „Powermesh Energie“ mit lokalen Energiequellen und
+  „Powermesh Zähler“ mit Zählerständen in sechs Darstellungen.
 
 Die Erkennung ist eine Plausibilitätsprüfung und keine Diagnose. Sie verspricht
 keine Einsparungen und steuert keine Geräte.
+
+## Sprache
+
+Einrichtung, Integrationsmeldungen, Dashboard-Karten und ihre Editoren sind auf
+Deutsch und Englisch verfügbar. Die Karten verwenden die Oberflächensprache;
+Zahlen und Datumsangaben folgen dem Home-Assistant-Gebietsschema. Eigene Titel
+und Sensornamen bleiben unverändert.
+Benachrichtigungen der Auffälligkeitserkennung verwenden die konfigurierte
+Home-Assistant-Sprache: Deutsch für Deutsch, sonst Englisch.
 
 ## Deine Daten
 
@@ -146,6 +156,8 @@ Hand hinzugefügt, kann sie dort entfernt werden.
 Energie- und Auffälligkeitsdiagramme verwenden dieselbe lokal eingebettete
 [uPlot-Bibliothek](https://github.com/leeoniya/uPlot) (1.6.32, MIT): responsive
 Canvas-Kurven mit zuschaltbaren Flächen, Fadenkreuz und schwebender Wertanzeige.
+Die Flächenfüllung behält bis zum unteren Achsenrand eine Mindestdeckkraft,
+damit niedrige Werte neben hohen Spitzen nicht praktisch unsichtbar werden.
 Die gemeinsame Werkzeugleiste bietet Zoom und Rückkehr zum gesamten Zeitraum;
 ein Zeitabschnitt lässt sich auch direkt im Diagramm markieren. Die Wertetabelle
 zeigt den letzten Messwert sowie Minimum und Maximum der Messpunkte im sichtbaren
@@ -166,7 +178,7 @@ werden mit den eingebauten uPlot-Funktionen gerendert.
 **Bestätigen**-Schaltfläche, je Sensor Status, aktuellen Wert, Normalbereich als
 Balken und Lernfortschritt sowie zuletzt beendete Meldungen:
 
-![Karte Powermesh Auffälligkeiten mit synthetischen Sensoren](docs/screenshots/auffaelligkeiten-karte.png)
+![Karte Powermesh Auffälligkeiten mit synthetischem Temperaturverlauf und Normalbereich](docs/screenshots/auffaelligkeiten-karte.png)
 
 ```yaml
 type: custom:powermesh-anomaly-card
@@ -191,7 +203,7 @@ ausgeblendet. Mehrere Sensoren je Bereich erscheinen einzeln mit ihrem Namen.
 Nach standardmäßig 15 Minuten ohne Aktualisierung wird
 der letzte Wert als **Veraltet** markiert (im Karteneditor änderbar).
 
-![Karte Powermesh Energie mit synthetischen Sensoren und Leistungsverlauf](docs/screenshots/energie-karte.png)
+![Karte Powermesh Energie mit synthetischer Solarsumme und Leistungsverlauf zweier Quellen](docs/screenshots/energie-karte.png)
 
 Optional im Karteneditor zuschaltbar (standardmäßig aus):
 
@@ -306,7 +318,7 @@ Version installieren und Home Assistant danach neu starten.
 
 ## Versionen
 
-Diese Integration ist ein Prototyp in Version **0.9.13**. Sie wird unabhängig von
+Diese Integration ist ein Prototyp in Version **0.9.14**. Sie wird unabhängig von
 der Website powermesh.de versioniert und benötigt keinen Dienst.
 
 ## Lokale Tests
@@ -320,7 +332,7 @@ pwsh -NoProfile -File ./build-package.ps1 -DryRun
 pwsh -NoProfile -File ./build-package.ps1 -BuildPackage
 ```
 
-Das Archiv `dist/powermesh-energy-homeassistant-0.9.13.zip` enthält
+Das Archiv `dist/powermesh-energy-homeassistant-0.9.14.zip` enthält
 
 `custom_components/powermesh_energy` und die Lizenz, keine Testumgebung, Caches
 oder Zugangsdaten. Vorhandene Archive werden nicht überschrieben.
@@ -346,11 +358,10 @@ einen persönlichen Zugang voraus.
 
 ---
 
-**English:** Prototype Home Assistant integration for local anomaly detection.
-It suggests sensors from your areas, labels and devices, learns a normal range
-for confirmed power, temperature and humidity sensors, checks energy meters for
-glitches and decreases, detects missing data and reports findings via Home
-Assistant notifications, an optional notify entity, a findings sensor, a problem
-binary sensor and a dashboard card. No account, no data transfer and no AI are
-used. Install it via Settings → Marketplace (Home Assistant 2026.11+) or HACS
-(2026.10 and older). Code: MIT.
+**English:** Prototype Home Assistant integration for local anomaly detection,
+an energy overview and meter cards. It monitors confirmed sensors and reports
+unusual behaviour or missing data. No account, data transfer or AI is required.
+Setup, integration messages, dashboard cards and their editors are available in
+English and German. Install via Settings →
+Marketplace (Home Assistant 2026.11+) or HACS (2026.10 and older) by adding
+this repository as an integration. Code: MIT.
