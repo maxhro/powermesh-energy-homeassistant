@@ -11,8 +11,8 @@ if ($DryRun -eq $BuildPackage) { throw 'Specify exactly one of -DryRun or -Build
 $root = $PSScriptRoot
 $component = Join-Path $root 'custom_components/powermesh_energy'
 $manifest = Get-Content -LiteralPath (Join-Path $component 'manifest.json') -Raw | ConvertFrom-Json
-if ($manifest.domain -ne 'powermesh_energy' -or $manifest.version -ne '0.9.12') {
-    throw 'Expected the powermesh_energy 0.9.12 baseline.'
+if ($manifest.domain -ne 'powermesh_energy' -or $manifest.version -ne '0.9.13') {
+    throw 'Expected the powermesh_energy 0.9.13 baseline.'
 }
 $const = Get-Content -LiteralPath (Join-Path $component 'const.py') -Raw
 $versionPattern = '(?m)^VERSION:\s*Final\s*=\s*"' + [regex]::Escape($manifest.version) + '"\s*$'

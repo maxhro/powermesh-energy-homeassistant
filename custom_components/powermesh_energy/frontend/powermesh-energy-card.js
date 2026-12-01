@@ -184,8 +184,15 @@ const HISTORY_CHART_STYLES = `
   .history-legend-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; color: var(--secondary-text-color); font-size: 12px; }
   .history-legend-swatch { width: 12px; height: 3px; flex: none; }
   .history-chart { min-width: 0; }
-  powermesh-history-plot { display: block; min-width: 0; }
-  .history-surface { width: 100%; height: 240px; min-width: 0; }
+  powermesh-history-plot { display: block; min-width: 0; container-type: inline-size; }
+  .history-surface { position: relative; width: 100%; height: 280px; min-width: 0; }
+  .history-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin: 0 0 10px; }
+  .history-tools { display: flex; flex: none; gap: 2px; }
+  .history-tool { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--secondary-text-color); cursor: pointer; }
+  .history-tool:hover, .history-tool[aria-pressed="true"] { background: var(--secondary-background-color); color: var(--primary-text-color); }
+  .history-tool ha-icon { --mdc-icon-size: 19px; }
+  .history-tool:disabled { opacity: .3; cursor: default; }
+  .history-tool:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
   .uplot, .uplot * { box-sizing: border-box; }
   .uplot { position: relative; font: inherit; line-height: 1.5; }
   .u-wrap { position: relative; user-select: none; }
@@ -196,16 +203,34 @@ const HISTORY_CHART_STYLES = `
   .u-cursor-x { height: 100%; border-right: 1px dashed var(--secondary-text-color); opacity: .6; }
   .u-cursor-y { width: 100%; border-bottom: 1px dashed var(--secondary-text-color); opacity: .4; }
   .u-cursor-pt { position: absolute; top: 0; left: 0; border-radius: 50%; pointer-events: none; background-clip: padding-box !important; }
+  .u-cursor-pt.history-boundary { display: none; }
+  .u-select { position: absolute; background: color-mix(in srgb, var(--primary-color) 15%, transparent); pointer-events: none; }
   .u-off { display: none; }
-  .history-readout { display: flex; justify-content: flex-end; min-height: 20px; font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
-  .history-series-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 2px 16px; margin-top: 8px; }
-  .history-series { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; border: 0; border-bottom: 1px solid var(--divider-color); padding: 6px 0; border-radius: 0; background: none; color: var(--primary-text-color); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+  .history-readout { min-width: 0; font-size: 11px; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .history-series-list { margin-top: 12px; }
+  .history-series, .history-table-head { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, minmax(0, 72px)); align-items: center; gap: 10px; width: 100%; box-sizing: border-box; }
+  .history-table-head { padding: 8px 0; color: var(--secondary-text-color); font-size: 10px; text-align: right; border-bottom: 1px solid var(--divider-color); }
+  .history-table-head > :first-child { text-align: left; }
+  .history-series { min-height: 52px; border: 0; border-bottom: 1px solid var(--divider-color); padding: 10px 0; border-radius: 0; background: none; color: var(--primary-text-color); font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
   .history-series[aria-pressed="false"] { opacity: .45; }
   .history-series:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
-  .history-series-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .history-series-value { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .history-series-name { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+  .history-series-value, .history-series-stat { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .history-series-value { font-size: 14px; font-weight: 600; }
+  .history-series-stat { color: var(--secondary-text-color); font-size: 11px; }
+  .history-tooltip { position: absolute; top: 8px; left: 0; z-index: 4; width: max-content; max-width: min(280px, 100%); box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color); box-shadow: 0 6px 20px #0003; pointer-events: none; font-size: 12px; }
+  .history-tooltip[hidden] { display: none; }
+  .history-tooltip-time { margin-bottom: 8px; color: var(--secondary-text-color); font-size: 11px; }
+  .history-tooltip-row { display: flex; align-items: baseline; gap: 12px; margin-top: 5px; }
+  .history-tooltip-row[hidden] { display: none; }
+  .history-tooltip-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
+  .history-tooltip-value { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
   .history-band-key { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--secondary-text-color); font-size: 11px; }
-  @media (max-width: 480px) { .history-surface { height: 210px; } }
+  @container (max-width: 380px) {
+    .history-series, .history-table-head { grid-template-columns: minmax(0, 1fr) 80px; }
+    .history-series-stat { display: none; }
+    .history-surface { height: 240px; }
+  }
   @media (max-width: 480px) { .energy-chart { height: 140px; } }
 `;
 
@@ -248,13 +273,14 @@ function loadPowermeshUPlot() {
   return powermeshUPlot;
 }
 
-function renderHistoryChart(container, geometry, series, description) {
+function renderHistoryChart(container, geometry, series, description, previous) {
   if (typeof HTMLCanvasElement === "undefined") {
     return renderHistoryChartSvg(container, geometry, description);
   }
   const plot = document.createElement("powermesh-history-plot");
   plot.geometry = geometry;
   plot.description = description;
+  plot.settings = previous?.settings;
   container.append(plot);
   return container;
 }
@@ -275,12 +301,54 @@ export class PowermeshHistoryPlot extends HTMLElement {
   connectedCallback() {
     if (!this.geometry || this._plot) return;
     const geometry = this.geometry;
+    this.settings ||= { area: true, range: null, hidden: [] };
+    const savedRange = this.settings.range;
+    const savedHidden = [...this.settings.hidden];
     const surface = el("div", "history-surface");
     surface.setAttribute("role", "img");
     surface.setAttribute("aria-label", this.description);
     const readout = el("div", "history-readout");
+    const toolbar = el("div", "history-toolbar");
+    const tools = el("div", "history-tools");
+    const tool = (icon, label, action) => {
+      const button = el("button", "history-tool");
+      button.type = "button";
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      const symbol = el("ha-icon");
+      symbol.setAttribute("icon", icon);
+      button.append(symbol);
+      button.addEventListener("click", action);
+      tools.append(button);
+      return button;
+    };
+    const zoom = (factor) => {
+      const { min, max } = this._plot.scales.x;
+      const span = Math.min(geometry.end - geometry.start, Math.max(60, (max - min) * factor));
+      const start = Math.max(geometry.start, Math.min(geometry.end - span, (min + max - span) / 2));
+      this._plot.setScale("x", { min: start, max: start + span });
+    };
+    let area = this.settings.area;
+    const areaButton = tool("mdi:chart-areaspline", "Fläche anzeigen", () => {
+      area = !area;
+      this.settings.area = area;
+      areaButton.setAttribute("aria-pressed", String(area));
+      this._plot.redraw(true, false);
+    });
+    areaButton.setAttribute("aria-pressed", String(area));
+    const zoomIn = tool("mdi:magnify-plus-outline", "Vergrößern", () => zoom(.5));
+    const zoomOut = tool("mdi:magnify-minus-outline", "Verkleinern", () => zoom(2));
+    const reset = tool("mdi:restore", "Gesamten Zeitraum anzeigen", () => this._plot.setScale("x", { min: geometry.start, max: geometry.end }));
+    toolbar.append(readout, tools);
     const legend = el("div", "history-series-list");
-    this.replaceChildren(readout, surface, legend);
+    const tableHead = el("div", "history-table-head");
+    tableHead.append(el("span", null, "Messreihe"), el("span", null, "Zuletzt"), el("span", "history-series-stat", "Min"), el("span", "history-series-stat", "Max"));
+    legend.append(tableHead);
+    const tooltip = el("div", "history-tooltip");
+    tooltip.hidden = true;
+    const tooltipTime = el("div", "history-tooltip-time");
+    tooltip.append(tooltipTime);
+    this.replaceChildren(toolbar, surface, legend);
     const theme = getComputedStyle(this);
     const textColor = theme.getPropertyValue("--secondary-text-color").trim() || "#737980";
     const gridColor = theme.getPropertyValue("--divider-color").trim() || "#dedede";
@@ -295,6 +363,10 @@ export class PowermeshHistoryPlot extends HTMLElement {
     };
     const colors = [];
     const values = [];
+    const summaries = [];
+    const seriesButtons = [];
+    const tooltipValues = [];
+    const tooltipRows = [];
     geometry.series.forEach((item, index) => {
       const button = el("button", "history-series");
       button.type = "button";
@@ -303,70 +375,119 @@ export class PowermeshHistoryPlot extends HTMLElement {
       const swatch = el("span", "history-legend-swatch");
       swatch.style.backgroundColor = item.color;
       const value = el("span", "history-series-value");
-      button.append(swatch, el("span", "history-series-name", item.label), value);
+      const name = el("span", "history-series-name");
+      name.append(swatch, el("span", null, item.label));
+      const summary = historySeriesSummary(item.points);
+      const minimum = el("span", "history-series-stat", format(summary.min));
+      const maximum = el("span", "history-series-stat", format(summary.max));
+      button.append(name, value, minimum, maximum);
+      summaries.push([minimum, maximum]);
+      seriesButtons.push(button);
       legend.append(button);
       colors.push(getComputedStyle(swatch).backgroundColor);
       values.push(value);
+      const tooltipRow = el("div", "history-tooltip-row");
+      const tooltipName = el("span", "history-tooltip-name");
+      const tooltipSwatch = el("span", "history-legend-swatch");
+      tooltipSwatch.style.backgroundColor = item.color;
+      tooltipName.append(tooltipSwatch, el("span", null, item.label));
+      const tooltipValue = el("span", "history-tooltip-value");
+      tooltipRow.append(tooltipName, tooltipValue);
+      tooltip.append(tooltipRow);
+      tooltipValues.push(tooltipValue);
+      tooltipRows.push(tooltipRow);
       button.addEventListener("click", () => {
         const show = !this._plot.series[index + 1].show;
         this._plot.setSeries(index + 1, { show });
         button.setAttribute("aria-pressed", String(show));
+        tooltipRow.hidden = !show;
+        const key = item.key || item.label;
+        this.settings.hidden = show ? this.settings.hidden.filter((hidden) => hidden !== key) : [...new Set([...this.settings.hidden, key])];
       });
     });
     if (geometry.band) {
       const bandKey = el("div", "history-band-key");
       const swatch = el("span", "history-legend-swatch");
-      swatch.style.backgroundColor = "rgba(56, 161, 105, .35)";
-      bandKey.append(swatch, el("span", null, `Normalbereich ${format(geometry.band[0])} – ${format(geometry.band[1])}`));
+      swatch.style.backgroundColor = "rgba(45, 180, 160, .6)";
+      bandKey.append(swatch, el("span", null, `Aktueller Normalbereich ${format(geometry.band[0])} – ${format(geometry.band[1])}`));
       this.append(bandKey);
     }
-    const data = alignedHistoryData(geometry);
+    const nativeBand = nativeHistoryBand(geometry);
+    const data = nativeBand.data;
     const updateReadout = (plot) => {
       const hovered = plot.cursor.idx != null && plot.cursor.left >= 0;
       const index = hovered ? plot.cursor.idx : data[0].length - 1;
-      readout.textContent = hovered ? timestamp.format(data[0][index] * 1000) : "Letzter Wert";
+      tooltip.hidden = !hovered;
+      tooltipTime.textContent = hovered ? timestamp.format(data[0][index] * 1000) : "";
+      readout.textContent = `${clock.format(plot.scales.x.min * 1000)} – ${clock.format(plot.scales.x.max * 1000)}`;
+      zoomIn.disabled = plot.scales.x.max - plot.scales.x.min <= 60;
+      reset.disabled = zoomOut.disabled = plot.scales.x.min <= geometry.start && plot.scales.x.max >= geometry.end;
+      if (this._plot === plot) this.settings.range = reset.disabled ? null : [plot.scales.x.min, plot.scales.x.max];
       values.forEach((node, seriesIndex) => {
         let valueIndex = index;
         while (valueIndex > 0 && data[seriesIndex + 1][valueIndex] === undefined) valueIndex--;
-        node.textContent = format(data[seriesIndex + 1][valueIndex]);
+        tooltipValues[seriesIndex].textContent = format(data[seriesIndex + 1][valueIndex]);
+        tooltipRows[seriesIndex].hidden = !plot.series[seriesIndex + 1].show;
+        let lastIndex = data[0].length - 1;
+        while (lastIndex > 0 && (data[0][lastIndex] > plot.scales.x.max || data[seriesIndex + 1][lastIndex] === undefined)) lastIndex--;
+        node.textContent = format(data[0][lastIndex] >= plot.scales.x.min ? data[seriesIndex + 1][lastIndex] : NaN);
       });
+      if (hovered) tooltip.style.left = `${Math.max(0, Math.min(surface.clientWidth - tooltip.offsetWidth, plot.bbox.left / uPlot.pxRatio + plot.cursor.left + 16))}px`;
     };
+    let uPlot;
     try {
-      const uPlot = loadPowermeshUPlot();
+      uPlot = loadPowermeshUPlot();
       this._plot = new uPlot({
         width: Math.max(160, Math.floor(surface.getBoundingClientRect().width)),
         height: surface.clientHeight,
         padding: [12, 16, 0, 0],
         series: [{}, ...geometry.series.map((item, index) => ({
-          label: item.label, stroke: colors[index], width: 2, spanGaps: false,
-          paths: uPlot.paths.spline(), points: { show: false },
+          label: item.label, stroke: colors[index], width: 2.5, spanGaps: false,
+          paths: uPlot.paths.spline(),
+          points: {
+            show: true, size: 7, width: 2, stroke: colors[index],
+            fill: theme.getPropertyValue("--card-background-color").trim() || "#fff",
+            filter: (plot) => historyMarkerIndices(item.points, data[0], plot.scales.x.min, plot.scales.x.max),
+          },
           fill: (plot) => {
+            if (!area) return null;
             const gradient = plot.ctx.createLinearGradient(0, plot.bbox.top, 0, plot.bbox.top + plot.bbox.height);
-            gradient.addColorStop(0, colors[index].replace("rgb(", "rgba(").replace(")", ", .14)"));
+            gradient.addColorStop(0, `color-mix(in srgb, ${colors[index]} 28%, transparent)`);
             gradient.addColorStop(1, "transparent");
             return gradient;
           },
-        }))],
-        scales: { x: { time: true, range: [geometry.start, geometry.end] }, y: { range: [geometry.minValue, geometry.maxValue] } },
+        })), ...nativeBand.series],
+        bands: nativeBand.bands,
+        scales: { x: { time: true, range: (_plot, min, max) => [Math.max(geometry.start, min), Math.min(geometry.end, max)] }, y: { range: [geometry.minValue, geometry.maxValue] } },
         axes: [
           { stroke: textColor, font, size: 30, space: 65, grid: { show: false }, ticks: { show: false }, values: (_plot, ticks) => ticks.map((time) => clock.format(time * 1000)) },
-          { stroke: textColor, font, size: Math.max(58, geometry.left + 8), space: 42, grid: { stroke: gridColor, width: 1 }, ticks: { show: false }, values: (_plot, ticks) => ticks.map(format) },
+          { stroke: textColor, font, size: Math.max(58, geometry.left + 8), space: 48, grid: { stroke: gridColor, width: 1, dash: [3, 5] }, ticks: { show: false }, values: (_plot, ticks) => ticks.map(format) },
         ],
         legend: { show: false },
-        cursor: { show: true, x: true, y: true, drag: { x: false, y: false, setScale: false }, points: { size: 7 }, hover: { skip: [undefined], bias: -1 } },
+        cursor: { show: true, x: true, y: false, drag: { x: true, y: false, setScale: true }, points: { size: 8 }, hover: { skip: [undefined], bias: -1 } },
         hooks: {
           setCursor: [updateReadout],
-          drawAxes: [(plot) => {
-            if (!geometry.band) return;
-            const top = plot.valToPos(geometry.band[1], "y", true);
-            const bottom = plot.valToPos(geometry.band[0], "y", true);
-            plot.ctx.save();
-            plot.ctx.fillStyle = "rgba(56, 161, 105, .12)";
-            plot.ctx.fillRect(plot.bbox.left, top, plot.bbox.width, bottom - top);
-            plot.ctx.restore();
+          setScale: [(plot, key) => {
+            updateReadout(plot);
+            if (key !== "x") return;
+            summaries.forEach(([minimum, maximum], index) => {
+              const summary = historySeriesSummary(geometry.series[index].points, plot.scales.x.min, plot.scales.x.max);
+              minimum.textContent = format(summary.min);
+              maximum.textContent = format(summary.max);
+            });
           }],
         },
       }, data, surface);
+      surface.append(tooltip);
+      const range = savedRange && savedRange[1] > geometry.start && savedRange[0] < geometry.end
+        ? [Math.max(geometry.start, savedRange[0]), Math.min(geometry.end, savedRange[1])]
+        : [geometry.start, geometry.end];
+      this._plot.setScale("x", { min: range[0], max: range[1] });
+      geometry.series.forEach((item, index) => {
+        if (!savedHidden.includes(item.key || item.label)) return;
+        this._plot.setSeries(index + 1, { show: false });
+        seriesButtons[index].setAttribute("aria-pressed", "false");
+      });
       updateReadout(this._plot);
       this._resize = new ResizeObserver(() => {
         const width = Math.floor(surface.getBoundingClientRect().width);
@@ -386,6 +507,45 @@ export class PowermeshHistoryPlot extends HTMLElement {
     this._plot?.destroy();
     this._plot = null;
   }
+}
+
+export function nativeHistoryBand(geometry) {
+  const data = alignedHistoryData(geometry);
+  if (!geometry.band) return { data, series: [], bands: [] };
+  if (data[0][0] > geometry.start) {
+    data[0].unshift(geometry.start);
+    data.slice(1).forEach((values) => values.unshift(undefined));
+  }
+  if (data[0].at(-1) < geometry.end) {
+    data[0].push(geometry.end);
+    data.slice(1).forEach((values) => values.push(undefined));
+  }
+  const upperIndex = data.length;
+  const lowerIndex = upperIndex + 1;
+  data.push(data[0].map(() => geometry.band[1]), data[0].map(() => geometry.band[0]));
+  const series = ["Obergrenze", "Untergrenze"].map((label) => ({
+    label, class: "history-boundary", auto: false, width: 1,
+    stroke: "rgba(45, 180, 160, .6)", dash: [5, 5], points: { show: false },
+  }));
+  return { data, series, bands: [{ series: [upperIndex, lowerIndex], fill: "rgba(45, 180, 160, .10)" }] };
+}
+
+export function historyMarkerIndices(points, times, start, end) {
+  const last = points.findLast(([time]) => time <= end);
+  if (!last || last[0] < start || !Number.isFinite(last[1])) return [];
+  const index = times.indexOf(last[0]);
+  return index < 0 ? [] : [index];
+}
+
+export function historySeriesSummary(points, start = -Infinity, end = Infinity) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const [time, value] of points) {
+    if (time < start || time > end || !Number.isFinite(value)) continue;
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return { min: Number.isFinite(min) ? min : null, max: Number.isFinite(max) ? max : null };
 }
 
 if (!customElements.get("powermesh-history-plot")) customElements.define("powermesh-history-plot", PowermeshHistoryPlot);
@@ -570,7 +730,7 @@ export class PowermeshEnergyCard extends HTMLElement {
       return section;
     }
     const chartContainer = el("div", "history-chart");
-    renderHistoryChart(chartContainer, geometry, series, `Leistungsverlauf der letzten ${this._config.history_hours} Stunden`);
+    renderHistoryChart(chartContainer, geometry, series, `Leistungsverlauf der letzten ${this._config.history_hours} Stunden`, this.shadowRoot.querySelector?.("powermesh-history-plot"));
     section.append(chartContainer);
     return section;
   }
@@ -691,8 +851,8 @@ export class PowermeshEnergyCard extends HTMLElement {
     }
     this.shadowRoot.querySelector(".values").replaceChildren(...children);
     const history = this.shadowRoot.querySelector(".history");
-    history.replaceChildren();
-    if (this._config.show_history) history.append(this._renderPowerHistory(sources, this._hass.locale?.language || "de"));
+    const nextHistory = this._config.show_history ? this._renderPowerHistory(sources, this._hass.locale?.language || "de") : null;
+    history.replaceChildren(...(nextHistory ? [nextHistory] : []));
     if (focusedRole) [...this.shadowRoot.querySelectorAll("button.metric")].find((metric) => metric.dataset.key === focusedRole)?.focus({ preventScroll: true });
   }
 }
@@ -1195,7 +1355,9 @@ export class PowermeshAnomalyCard extends HTMLElement {
     const geometry = geometryForUnit(series, history.start, history.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, this._config.smoothing_minutes * 60, language, { signed: true, band });
     if (!geometry) return message("Keine Werte im Zeitraum.");
     const chartContainer = el("div", "history-chart");
-    renderHistoryChart(chartContainer, geometry, series, `Verlauf: ${label}${geometry.bandTop != null ? " mit Normalbereich" : ""}`);
+    const description = `Verlauf: ${label}${geometry.bandTop != null ? " mit Normalbereich" : ""}`;
+    const previous = [...(this.shadowRoot.querySelectorAll?.("powermesh-history-plot") || [])].find((plot) => plot.description === description);
+    renderHistoryChart(chartContainer, geometry, series, description, previous);
     container.append(chartContainer);
     return container;
 

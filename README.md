@@ -145,11 +145,22 @@ Hand hinzugefügt, kann sie dort entfernt werden.
 
 Energie- und Auffälligkeitsdiagramme verwenden dieselbe lokal eingebettete
 [uPlot-Bibliothek](https://github.com/leeoniya/uPlot) (1.6.32, MIT): responsive
-Canvas-Kurven mit dezenten Flächen, Fadenkreuz, Zeitstempel und Wertlegende.
-Einzelne Kurven lassen sich über die Legende ein- und ausblenden. Die Darstellung
+Canvas-Kurven mit zuschaltbaren Flächen, Fadenkreuz und schwebender Wertanzeige.
+Die gemeinsame Werkzeugleiste bietet Zoom und Rückkehr zum gesamten Zeitraum;
+ein Zeitabschnitt lässt sich auch direkt im Diagramm markieren. Die Wertetabelle
+zeigt den letzten Messwert sowie Minimum und Maximum der Messpunkte im sichtbaren
+Zeitraum. Auf schmalen Karten entfallen die beiden zusätzlichen Tabellenspalten.
+Einzelne Kurven lassen sich über die Legende ein- und ausblenden. Zoom, Flächenmodus
+und Reihenwahl bleiben bei normalen HA-Zustandsupdates erhalten. Die Darstellung
 folgt dem hellen oder dunklen HA-Theme. Unterschiedliche Aktualisierungszeitpunkte
 der Sensoren erzeugen keine künstlichen Lücken; ausdrücklich nicht verfügbare
 Werte unterbrechen die Kurve weiterhin. Es werden keine externen Ressourcen geladen.
+Der letzte vorhandene Messpunkt im sichtbaren Zeitraum wird als Punkt markiert;
+endet die Reihe dort mit einem nicht verfügbaren Wert, entfällt die Markierung.
+Der aktuelle gelernte Normalbereich erscheint als transparentes Band mit
+gestrichelten Grenzen. Das Band zeigt die heutigen Grenzen als Referenz, keinen
+historischen Verlauf früherer Normalbereiche. Band, Grenzlinien und Messpunkte
+werden mit den eingebauten uPlot-Funktionen gerendert.
 
 **Powermesh Auffälligkeiten** zeigt offene Meldungen mit
 **Bestätigen**-Schaltfläche, je Sensor Status, aktuellen Wert, Normalbereich als
@@ -295,7 +306,7 @@ Version installieren und Home Assistant danach neu starten.
 
 ## Versionen
 
-Diese Integration ist ein Prototyp in Version **0.9.12**. Sie wird unabhängig von
+Diese Integration ist ein Prototyp in Version **0.9.13**. Sie wird unabhängig von
 der Website powermesh.de versioniert und benötigt keinen Dienst.
 
 ## Lokale Tests
@@ -309,7 +320,7 @@ pwsh -NoProfile -File ./build-package.ps1 -DryRun
 pwsh -NoProfile -File ./build-package.ps1 -BuildPackage
 ```
 
-Das Archiv `dist/powermesh-energy-homeassistant-0.9.12.zip` enthält
+Das Archiv `dist/powermesh-energy-homeassistant-0.9.13.zip` enthält
 
 `custom_components/powermesh_energy` und die Lizenz, keine Testumgebung, Caches
 oder Zugangsdaten. Vorhandene Archive werden nicht überschrieben.

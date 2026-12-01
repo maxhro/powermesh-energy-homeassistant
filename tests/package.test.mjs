@@ -104,7 +104,8 @@ const {
   configuredEnergyRoles, bandGeometry, historyGeometry, timelineSegments, numericState,
   smoothHistory, powerHistoryGeometry, alignedHistoryData, formatMeterDigits, ferrarisSpeed, meterStyleConfig,
   VFD_SEGMENTS, renderVfdDigitSvg, PowermeshMeterCard, PowermeshMeterCardEditor,
-  PowermeshEnergyCard, PowermeshAnomalyCard, PowermeshHistoryPlot, energyHistorySources,
+  PowermeshEnergyCard, PowermeshAnomalyCard, PowermeshHistoryPlot, energyHistorySources, historySeriesSummary,
+  nativeHistoryBand, historyMarkerIndices,
   resolveGridImportPower, simulateDiscPhysics, extractWatts, isPowerSensor,
   estimatePowerFromEnergyChanges, computeFerrarisDrumPositions, ferrarisSerialNumber,
   drawFerrarisDiscCanvas,
@@ -230,6 +231,68 @@ test('canvas history shares normalized units, smoothing, boundaries and explicit
   assert.deepEqual(alignedHistoryData(smoothed), [[0, 5, 10, 20], [0, 0, 5, 5]]);
   const unavailable = historyGeometry([{ unit: 'W', points: [[0, 50], [10, NaN]] }], 0, 20, 360, 156);
   assert.deepEqual(alignedHistoryData(unavailable), [[0, 10], [50, null]]);
+});
+
+test('native history band uses normalized limits without changing measured series or hiding gaps', () => {
+  const geometry = powerHistoryGeometry([{ unit: 'kW', points: [[10, 1], [20, NaN]] }], 0, 100, 360, 156, 0, 'de', { band: [0.2, 1.4] });
+  const native = nativeHistoryBand(geometry);
+  assert.deepEqual(native.data, [[0, 10, 20, 100], [undefined, 1000, null, undefined], [1400, 1400, 1400, 1400], [200, 200, 200, 200]]);
+  assert.deepEqual(native.bands, [{ series: [2, 3], fill: 'rgba(45, 180, 160, .10)' }]);
+  assert.equal(native.series.length, 2);
+  assert.ok(native.series.every((series) => series.auto === false && series.points.show === false));
+  const noBand = historyGeometry([{ unit: '°C', points: [[0, 20], [100, 21]] }], 0, 100, 360, 156);
+  assert.deepEqual(nativeHistoryBand(noBand), { data: alignedHistoryData(noBand), series: [], bands: [] });
+  const multiple = historyGeometry([
+    { unit: '°C', points: [[0, 20], [100, 21]] },
+    { unit: '°C', points: [[0, 19], [100, 22]] },
+  ], 0, 100, 360, 156, 0, 'de', { band: [18, 24] });
+  const multipleBand = nativeHistoryBand(multiple);
+  assert.deepEqual(multipleBand.bands[0].series, [3, 4]);
+  assert.deepEqual(multipleBand.data.slice(0, 3), alignedHistoryData(multiple));
+});
+
+test('native history markers select the last observed point in the viewport, not a held edge or an unavailable value', () => {
+  const points = [[0, 0], [20, 10], [50, NaN], [70, -5]];
+  const times = [0, 10, 20, 50, 70, 100];
+  assert.deepEqual(historyMarkerIndices(points, times, 0, 100), [4]);
+  assert.deepEqual(historyMarkerIndices(points, times, 0, 40), [2]);
+  assert.deepEqual(historyMarkerIndices(points, times, 0, 60), []);
+  assert.deepEqual(historyMarkerIndices(points, times, 80, 100), []);
+  assert.deepEqual(historyMarkerIndices(points, times, 0, 0), [0]);
+  assert.deepEqual(historyMarkerIndices([], times, 0, 100), []);
+});
+
+test('history legend summarizes only finite displayed samples, including zero and signed values', () => {
+  assert.deepEqual(historySeriesSummary([[0, -50], [1, 0], [2, NaN], [3, 1200], [4, null]]), { min: -50, max: 1200 });
+  assert.deepEqual(historySeriesSummary([[0, NaN], [1, undefined]]), { min: null, max: null });
+  assert.deepEqual(historySeriesSummary([]), { min: null, max: null });
+  assert.deepEqual(historySeriesSummary([[0, -50], [10, 0], [20, 200], [30, 1200]], 10, 20), { min: 0, max: 200 });
+});
+
+test('energy history rebuild can read the previous chart settings before replacing its DOM', () => {
+  const card = new PowermeshEnergyCard();
+  const previous = { settings: { area: false, range: [10, 20], hidden: ['Solar'] } };
+  const next = {};
+  const history = { children: [previous], replaceChildren(...children) { this.children = children; } };
+  card._config = { show_history: true };
+  card._hass = { states: {} };
+  card.shadowRoot = {
+    querySelector(selector) {
+      if (selector === '.history') return history;
+      if (selector === '.values') return { replaceChildren() {} };
+      if (selector === 'h2') return {};
+      return null;
+    },
+  };
+  card._renderPowerHistory = () => {
+    assert.equal(history.children[0], previous);
+    return next;
+  };
+  card.render();
+  assert.deepEqual(history.children, [next]);
+  card._config.show_history = false;
+  card.render();
+  assert.deepEqual(history.children, []);
 });
 
 test('shared canvas chart disconnects its observer and destroys each detached plot once', () => {
