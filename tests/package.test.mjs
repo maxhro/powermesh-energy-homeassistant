@@ -325,12 +325,30 @@ test('anomaly profile uses one centralized color and width mapping', () => {
   assert.deepEqual(ANOMALY_PROFILE_WIDTHS, { upper: 2.5, reference: 2, lower: 2.5 });
 });
 
+test('history mouse overlay marks outliers red', () => {
+  assert.match(cardSource, /classList\.toggle\("outside", outlier\)/);
+  assert.match(cardSource, /classList\.toggle\("outside", geometry\.profileWeek/);
+  assert.match(cardSource, /cursorValue < rangeMinimum \|\| cursorValue > rangeMaximum/);
+});
+
+test('history mouse overlay includes minimum and maximum values', () => {
+  assert.match(cardSource, /history-tooltip-range/);
+  assert.match(cardSource, /text\("Minimum"\)/);
+  assert.match(cardSource, /text\("Maximum"\)/);
+  assert.match(cardSource, /const cursorTime = data\[0\]\[index\]/);
+  assert.match(cardSource, /const point = profilePoint\(geometry\.profileWeek, cursorTime/);
+  assert.match(cardSource, /rangeMinimum = point\.band_low/);
+  assert.match(cardSource, /rangeMaximum = point\.band_high/);
+});
+
 test('anomaly monitor renders one interactive uPlot history without duplicate SVG profile', () => {
+  assert.doesNotMatch(cardSource, /valToPosX|valToPosY/);
   const monitorMethod = cardSource.slice(cardSource.indexOf('_renderMonitorHistory(monitor, language)'), cardSource.indexOf('_timeline(findings, language)'));
   assert.doesNotMatch(monitorMethod, /_renderProfileCurve\(/);
-  assert.match(monitorMethod, /addEventListener\("wheel", wheelZoom/);
-  assert.match(monitorMethod, /addEventListener\("pointerdown", panDown/);
-  assert.match(monitorMethod, /addEventListener\("pointermove", panMove/);
+  const historyPlotClass = cardSource.slice(cardSource.indexOf('export class PowermeshHistoryPlot'), cardSource.indexOf('export function historyAreaGradient'));
+  assert.match(historyPlotClass, /addEventListener\("wheel", wheelZoom/);
+  assert.match(historyPlotClass, /addEventListener\("pointerdown", panDown/);
+  assert.match(historyPlotClass, /addEventListener\("pointermove", panMove/);
 });
 
 test('history plot geometry key changes for dynamic profile bands', () => {

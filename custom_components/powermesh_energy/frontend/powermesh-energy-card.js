@@ -25,6 +25,7 @@ const widgetEnglish = {
   "Mittelwert aus": "Average of", "Sensoren": "sensors", "mindestens einer veraltet": "at least one stale",
   "Fläche anzeigen": "Show area", "Vergrößern": "Zoom in", "Verkleinern": "Zoom out", "Gesamten Zeitraum anzeigen": "Show entire period",
   "Messreihe": "Series", "Zuletzt": "Latest", "Kurve ein-/ausblenden": "Show or hide series", "Aktueller Normalbereich": "Current normal range",
+  "Minimum": "Minimum", "Maximum": "Maximum",
   "Normalbereich": "Normal range", "Diagramm konnte nicht geladen werden. Dashboard bitte neu laden.": "Could not load chart. Reload the dashboard.",
   "Konfiguration fehlt": "Configuration missing", "Bitte Sensoren auswählen": "Select sensors", "Bitte einen Leistungssensor auswählen": "Select a power sensor",
   "Titel ungültig": "Invalid title", "Datenalter: 1 bis 1440 Minuten": "Stale after: 1 to 1440 minutes", "Verlaufszeitraum: 1 bis 48 Stunden": "History period: 1 to 48 hours",
@@ -321,6 +322,10 @@ const HISTORY_CHART_STYLES = `
   .history-tooltip { position: absolute; top: 8px; left: 0; z-index: 4; width: max-content; max-width: min(280px, 100%); box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--divider-color); border-radius: 6px; background: var(--ha-card-background, var(--card-background-color, #fff)); color: var(--primary-text-color); box-shadow: 0 6px 20px #0003; pointer-events: none; font-size: 12px; }
   .history-tooltip[hidden] { display: none; }
   .history-tooltip-time { margin-bottom: 8px; color: var(--secondary-text-color); font-size: 11px; }
+  .history-tooltip-range { margin-bottom: 8px; color: var(--primary-text-color); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .history-tooltip-range.outside { color: var(--error-color, #b34f55); }
+  .history-tooltip-value.outside { color: var(--error-color, #b34f55); }
+  .history-tooltip-range[hidden] { display: none; }
   .history-tooltip-row { display: flex; align-items: baseline; gap: 12px; margin-top: 5px; }
   .history-tooltip-row[hidden] { display: none; }
   .history-tooltip-name { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; overflow-wrap: anywhere; }
@@ -456,7 +461,9 @@ export class PowermeshHistoryPlot extends HTMLElement {
     const tooltip = el("div", "history-tooltip");
     tooltip.hidden = true;
     const tooltipTime = el("div", "history-tooltip-time");
-    tooltip.append(tooltipTime);
+    const tooltipRange = el("div", "history-tooltip-range");
+    tooltipRange.hidden = true;
+    tooltip.append(tooltipTime, tooltipRange);
     this.replaceChildren(toolbar, surface, legend);
     const theme = getComputedStyle(this);
     const textColor = theme.getPropertyValue("--secondary-text-color").trim() || "#737980";
@@ -534,14 +541,58 @@ export class PowermeshHistoryPlot extends HTMLElement {
       const index = hovered ? plot.cursor.idx : data[0].length - 1;
       tooltip.hidden = !hovered;
       tooltipTime.textContent = hovered ? timestamp.format(data[0][index] * 1000) : "";
+      tooltipRange.hidden = !hovered;
       readout.textContent = `${clock.format(plot.scales.x.min * 1000)} – ${clock.format(plot.scales.x.max * 1000)}`;
       zoomIn.disabled = plot.scales.x.max - plot.scales.x.min <= 60;
       reset.disabled = zoomOut.disabled = plot.scales.x.min <= geometry.start && plot.scales.x.max >= geometry.end;
       if (this._plot === plot) this.settings.range = reset.disabled ? null : [plot.scales.x.min, plot.scales.x.max];
+      if (hovered) {
+        const cursorTime = data[0][index];
+        let rangeMinimum = undefined;
+        let rangeMaximum = undefined;
+        if (geometry.profileWeek) {
+          const point = profilePoint(geometry.profileWeek, cursorTime, geometry.timezone);
+          const nextHour = profilePoint(geometry.profileWeek, cursorTime + 3600, geometry.timezone);
+          if (point) {
+            const hourStart = cursorTime - (cursorTime % 3600);
+            const fraction = nextHour
+              ? Math.max(0, Math.min(1, (cursorTime - hourStart) / 3600))
+              : 0;
+            rangeMinimum = point.band_low + ((nextHour?.band_low ?? point.band_low) - point.band_low) * fraction;
+            rangeMaximum = point.band_high + ((nextHour?.band_high ?? point.band_high) - point.band_high) * fraction;
+          }
+        } else {
+          const exactValues = geometry.series
+            .map((item) => item.points.find(([, value]) => Number.isFinite(value) && data[0][index] >= item.points[0]?.[0])?.[1])
+            .filter(Number.isFinite);
+          if (exactValues.length) {
+            rangeMinimum = Math.min(...exactValues);
+            rangeMaximum = Math.max(...exactValues);
+          }
+        }
+        tooltipRange.textContent = Number.isFinite(rangeMinimum) && Number.isFinite(rangeMaximum)
+          ? `${text("Minimum")}: ${format(rangeMinimum)} · ${text("Maximum")}: ${format(rangeMaximum)}`
+          : "";
+        let outlier = false;
+        values.forEach((node, seriesIndex) => {
+          let valueIndex = index;
+          while (valueIndex > 0 && data[seriesIndex + 1][valueIndex] === undefined) valueIndex--;
+          const cursorValue = data[seriesIndex + 1]?.[valueIndex];
+          if (geometry.profileWeek && Number.isFinite(cursorValue) && Number.isFinite(rangeMinimum) && Number.isFinite(rangeMaximum)
+            && (cursorValue < rangeMinimum || cursorValue > rangeMaximum)) outlier = true;
+        });
+        tooltipRange.classList.toggle("outside", outlier);
+      }
       values.forEach((node, seriesIndex) => {
         let valueIndex = index;
         while (valueIndex > 0 && data[seriesIndex + 1][valueIndex] === undefined) valueIndex--;
         tooltipValues[seriesIndex].textContent = format(data[seriesIndex + 1][valueIndex]);
+        const cursorValue = data[seriesIndex + 1]?.[valueIndex];
+        tooltipValues[seriesIndex].classList.toggle("outside", geometry.profileWeek
+          && Number.isFinite(cursorValue)
+          && Number.isFinite(rangeMinimum)
+          && Number.isFinite(rangeMaximum)
+          && (cursorValue < rangeMinimum || cursorValue > rangeMaximum));
         tooltipRows[seriesIndex].hidden = !plot.series[seriesIndex + 1].show;
         let lastIndex = data[0].length - 1;
         while (lastIndex > 0 && (data[0][lastIndex] > plot.scales.x.max || data[seriesIndex + 1][lastIndex] === undefined)) lastIndex--;
@@ -571,36 +622,12 @@ export class PowermeshHistoryPlot extends HTMLElement {
         bands: nativeBand.bands,
         scales: { x: { time: true, range: (_plot, min, max) => [Math.max(geometry.start, min), Math.min(geometry.end, max)] }, y: { range: [geometry.minValue, geometry.maxValue] } },
         axes: [
-          { stroke: textColor, font, size: 30, space: 65, grid: { show: false }, ticks: { show: false }, values: (_plot, ticks) => ticks.map((time) => clock.format(time * 1000)) },
-          { stroke: textColor, font, size: Math.max(58, geometry.left + 8), space: 48, grid: { stroke: gridColor, width: 1, dash: [3, 5] }, ticks: { show: false }, values: (_plot, ticks) => ticks.map(format) },
+          { stroke: textColor, font, size: 30, space: 65, grid: { show: false, stroke: gridColor, width: 1, dash: [3, 5] }, ticks: { show: true, stroke: textColor, width: 1 }, values: (_plot, ticks) => ticks.map((time) => clock.format(time * 1000)) },
+          { stroke: textColor, font, size: Math.max(58, geometry.left + 8), space: 48, grid: { stroke: gridColor, width: 1, dash: [3, 5] }, ticks: { show: true, stroke: textColor, width: 1 }, values: (_plot, ticks) => ticks.map(format) },
         ],
         legend: { show: false },
         cursor: { show: true, x: true, y: false, drag: { x: false, y: false, setScale: false }, points: { size: 8 }, hover: { skip: [undefined], bias: -1 } },
         hooks: {
-          drawClear: [(plot) => {
-            if (!geometry.profileWeek) return;
-            const times = data[0];
-            const upper = data[nativeBand.data.length ? nativeBand.data.length - 2 : 0];
-            const lower = data[nativeBand.data.length ? nativeBand.data.length - 1 : 0];
-            if (!upper || !lower || !times?.length) return;
-            const upperPoints = [];
-            const lowerPoints = [];
-            for (let index = 0; index < times.length; index++) {
-              if (!Number.isFinite(times[index]) || !Number.isFinite(upper[index]) || !Number.isFinite(lower[index])) continue;
-              upperPoints.push([plot.valToPosX(times[index], "x", true), plot.valToPosY(upper[index], "y", true)]);
-              lowerPoints.push([plot.valToPosX(times[index], "x", true), plot.valToPosY(lower[index], "y", true)]);
-            }
-            if (upperPoints.length < 2) return;
-            plot.ctx.save();
-            plot.ctx.beginPath();
-            plot.ctx.moveTo(upperPoints[0][0], upperPoints[0][1]);
-            upperPoints.slice(1).forEach(([x, y]) => plot.ctx.lineTo(x, y));
-            lowerPoints.reverse().forEach(([x, y]) => plot.ctx.lineTo(x, y));
-            plot.ctx.closePath();
-            plot.ctx.fillStyle = ANOMALY_PROFILE_COLORS.band;
-            plot.ctx.fill();
-            plot.ctx.restore();
-          }],
           setCursor: [updateReadout],
           setScale: [(plot, key) => {
             updateReadout(plot);
