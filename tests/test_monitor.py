@@ -146,6 +146,10 @@ async def test_hourly_weekday_profile_precedes_global_range(hass):
     assert int(profile["samples"]) >= 7
     assert float(profile["observed"]) >= const.PROFILE_MIN_OBSERVED_SECONDS
 
+    profile_week = monitor._profile_week(track)
+    assert set(profile_week) == {str(day) for day in range(7)}
+    assert all(len(profile_week[str(day)]) == 24 for day in range(7))
+
 
 async def test_short_spike_is_not_reported(hass):
     entry = monitor_entry()

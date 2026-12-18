@@ -90,7 +90,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: PowermeshConfigEntry) ->
                 StaticPathConfig(CARD_URL, str(Path(__file__).parent / "frontend" / "powermesh-energy-card.js"), False)
             ])
             if "frontend" in hass.config.components:
-                add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}")
+                add_extra_js_url(hass, f"{CARD_URL}?v={VERSION}-dynamic-profile-v2")
             hass.data[f"{DOMAIN}_card_registered"] = True
     mode = entry.data.get(CONF_MODE)
     if mode == MODE_MONITOR:

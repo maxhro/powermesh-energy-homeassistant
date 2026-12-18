@@ -1,11 +1,13 @@
 if (typeof document !== "undefined") {
-  await new Promise((resolve) => {
-    const ready = () => {
-      if (customElements.get("home-assistant") && customElements.get("ha-card")) resolve();
-      else window.setTimeout(ready, 100);
-    };
-    ready();
-  });
+  void (async () => {
+    await new Promise((resolve) => {
+      const ready = () => {
+        if (customElements.get("home-assistant") && customElements.get("ha-card")) resolve();
+        else window.setTimeout(ready, 100);
+      };
+      ready();
+    });
+  })();
 }
 
 export function widgetLanguage(hass) {
@@ -62,6 +64,19 @@ const widgetEnglish = {
   "Lokale Auffälligkeiten und Normalbereiche": "Local anomalies and normal ranges",
   "Multistyle-Zählerkarte (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)": "Multi-style meter card (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)",
 };
+
+export const ANOMALY_PROFILE_COLORS = Object.freeze({
+  upper: "#dc8448",
+  reference: "#18a9c2",
+  lower: "#2db4a0",
+  band: "rgba(66, 122, 59, .55)",
+});
+
+export const ANOMALY_PROFILE_WIDTHS = Object.freeze({
+  upper: 2.5,
+  reference: 2,
+  lower: 2.5,
+});
 
 export function widgetText(hass, text) {
   return widgetLanguage(hass) === "en" ? widgetEnglish[text] || text : text;
@@ -265,6 +280,9 @@ const HISTORY_CHART_STYLES = `
   .history-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; }
   .history-legend-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; color: var(--secondary-text-color); font-size: 12px; }
   .history-legend-swatch { width: 12px; height: 3px; flex: none; }
+  .profile-upper { stroke: var(--anomaly-profile-upper); stroke-width: 2.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+  .profile-reference { stroke: var(--anomaly-profile-reference); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .profile-lower { stroke: var(--anomaly-profile-lower); stroke-width: 2.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
   .history-chart { min-width: 0; }
   powermesh-history-plot { display: block; min-width: 0; container-type: inline-size; }
   .history-surface { position: relative; width: 100%; height: 280px; min-width: 0; }
@@ -382,7 +400,14 @@ export function alignedHistoryData(geometry) {
 
 export class PowermeshHistoryPlot extends HTMLElement {
   connectedCallback() {
-    if (!this.geometry || this._plot) return;
+    if (!this.geometry) return;
+    const geometryKey = JSON.stringify({ start: this.geometry.start, end: this.geometry.end, profileWeek: this.geometry.profileWeek, band: this.geometry.band });
+    if (this._plot && this._geometryKey === geometryKey) return;
+    if (this._plot) {
+      this._plot.destroy();
+      this._plot = null;
+    }
+    this._geometryKey = geometryKey;
     const geometry = this.geometry;
     const text = (value) => widgetText(geometry.widgetHass, value);
     this.settings ||= { area: true, range: null, hidden: [] };
@@ -489,10 +514,16 @@ export class PowermeshHistoryPlot extends HTMLElement {
         this.settings.hidden = show ? this.settings.hidden.filter((hidden) => hidden !== key) : [...new Set([...this.settings.hidden, key])];
       });
     });
-    if (geometry.band) {
+    if (geometry.profileWeek) {
+      const bandKey = el("div", "history-band-key");
+      const upperSwatch = el("span", "history-legend-swatch");
+      upperSwatch.style.backgroundColor = ANOMALY_PROFILE_COLORS.upper;
+      bandKey.append(upperSwatch, el("span", null, text("Dynamisches Normalband: Ober- und Untergrenze")));
+      this.append(bandKey);
+    } else if (geometry.band) {
       const bandKey = el("div", "history-band-key");
       const swatch = el("span", "history-legend-swatch");
-      swatch.style.backgroundColor = "rgba(45, 180, 160, .6)";
+      swatch.style.backgroundColor = ANOMALY_PROFILE_COLORS.lower;
       bandKey.append(swatch, el("span", null, `${text("Aktueller Normalbereich")} ${format(geometry.band[0])} – ${format(geometry.band[1])}`));
       this.append(bandKey);
     }
@@ -533,7 +564,9 @@ export class PowermeshHistoryPlot extends HTMLElement {
             fill: theme.getPropertyValue("--card-background-color").trim() || "#fff",
             filter: (plot) => historyMarkerIndices(item.points, data[0], plot.scales.x.min, plot.scales.x.max),
           },
-          fill: (plot) => historyAreaGradient(plot, colors[index], area),
+          fill: (plot) => geometry.profileWeek
+            ? null
+            : historyAreaGradient(plot, colors[index], area),
         })), ...nativeBand.series],
         bands: nativeBand.bands,
         scales: { x: { time: true, range: (_plot, min, max) => [Math.max(geometry.start, min), Math.min(geometry.end, max)] }, y: { range: [geometry.minValue, geometry.maxValue] } },
@@ -542,8 +575,32 @@ export class PowermeshHistoryPlot extends HTMLElement {
           { stroke: textColor, font, size: Math.max(58, geometry.left + 8), space: 48, grid: { stroke: gridColor, width: 1, dash: [3, 5] }, ticks: { show: false }, values: (_plot, ticks) => ticks.map(format) },
         ],
         legend: { show: false },
-        cursor: { show: true, x: true, y: false, drag: { x: true, y: false, setScale: true }, points: { size: 8 }, hover: { skip: [undefined], bias: -1 } },
+        cursor: { show: true, x: true, y: false, drag: { x: false, y: false, setScale: false }, points: { size: 8 }, hover: { skip: [undefined], bias: -1 } },
         hooks: {
+          drawClear: [(plot) => {
+            if (!geometry.profileWeek) return;
+            const times = data[0];
+            const upper = data[nativeBand.data.length ? nativeBand.data.length - 2 : 0];
+            const lower = data[nativeBand.data.length ? nativeBand.data.length - 1 : 0];
+            if (!upper || !lower || !times?.length) return;
+            const upperPoints = [];
+            const lowerPoints = [];
+            for (let index = 0; index < times.length; index++) {
+              if (!Number.isFinite(times[index]) || !Number.isFinite(upper[index]) || !Number.isFinite(lower[index])) continue;
+              upperPoints.push([plot.valToPosX(times[index], "x", true), plot.valToPosY(upper[index], "y", true)]);
+              lowerPoints.push([plot.valToPosX(times[index], "x", true), plot.valToPosY(lower[index], "y", true)]);
+            }
+            if (upperPoints.length < 2) return;
+            plot.ctx.save();
+            plot.ctx.beginPath();
+            plot.ctx.moveTo(upperPoints[0][0], upperPoints[0][1]);
+            upperPoints.slice(1).forEach(([x, y]) => plot.ctx.lineTo(x, y));
+            lowerPoints.reverse().forEach(([x, y]) => plot.ctx.lineTo(x, y));
+            plot.ctx.closePath();
+            plot.ctx.fillStyle = ANOMALY_PROFILE_COLORS.band;
+            plot.ctx.fill();
+            plot.ctx.restore();
+          }],
           setCursor: [updateReadout],
           setScale: [(plot, key) => {
             updateReadout(plot);
@@ -556,6 +613,44 @@ export class PowermeshHistoryPlot extends HTMLElement {
           }],
         },
       }, data, surface);
+      const wheelZoom = (event) => {
+        event.preventDefault();
+        const rect = surface.getBoundingClientRect();
+        const fraction = Math.max(0, Math.min(1, (event.clientX - rect.left - this._plot.bbox.left / uPlot.pxRatio) / (this._plot.bbox.width / uPlot.pxRatio)));
+        const { min, max } = this._plot.scales.x;
+        const span = max - min;
+        const nextSpan = Math.min(geometry.end - geometry.start, Math.max(60, span * (event.deltaY < 0 ? 0.8 : 1.25)));
+        const anchor = min + span * fraction;
+        let nextMin = anchor - nextSpan * fraction;
+        nextMin = Math.max(geometry.start, Math.min(geometry.end - nextSpan, nextMin));
+        this._plot.setScale("x", { min: nextMin, max: nextMin + nextSpan });
+      };
+      let panStart = null;
+      const panDown = (event) => {
+        if (event.button !== 0) return;
+        panStart = { clientX: event.clientX, min: this._plot.scales.x.min, max: this._plot.scales.x.max };
+      };
+      const panMove = (event) => {
+        if (!panStart) return;
+        const rect = surface.getBoundingClientRect();
+        const pixels = rect.width || 1;
+        const span = panStart.max - panStart.min;
+        const shift = ((event.clientX - panStart.clientX) / pixels) * span;
+        let nextMin = panStart.min - shift;
+        nextMin = Math.max(geometry.start, Math.min(geometry.end - span, nextMin));
+        this._plot.setScale("x", { min: nextMin, max: nextMin + span });
+      };
+      const panUp = () => { panStart = null; };
+      surface.addEventListener("wheel", wheelZoom, { passive: false });
+      surface.addEventListener("pointerdown", panDown);
+      surface.addEventListener("pointermove", panMove);
+      surface.addEventListener("pointerup", panUp);
+      surface.addEventListener("pointerleave", panUp);
+      this._wheelZoom = wheelZoom;
+      this._panSurface = surface;
+      this._panDown = panDown;
+      this._panMove = panMove;
+      this._panUp = panUp;
       surface.append(tooltip);
       const range = savedRange && savedRange[1] > geometry.start && savedRange[0] < geometry.end
         ? [Math.max(geometry.start, savedRange[0]), Math.min(geometry.end, savedRange[1])]
@@ -581,6 +676,13 @@ export class PowermeshHistoryPlot extends HTMLElement {
   }
 
   disconnectedCallback() {
+    if (this._wheelZoom && this._panSurface) {
+      this._panSurface.removeEventListener("wheel", this._wheelZoom);
+      this._panSurface.removeEventListener("pointerdown", this._panDown);
+      this._panSurface.removeEventListener("pointermove", this._panMove);
+      this._panSurface.removeEventListener("pointerup", this._panUp);
+      this._panSurface.removeEventListener("pointerleave", this._panUp);
+    }
     this._resize?.disconnect();
     this._plot?.destroy();
     this._plot = null;
@@ -595,9 +697,28 @@ export function historyAreaGradient(plot, color, enabled) {
   return gradient;
 }
 
+function profilePoint(profileWeek, time, timezone) {
+  if (!profileWeek) return null;
+  let weekday;
+  let hour;
+  try {
+    const date = new Date(time * 1000);
+    const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: timezone || undefined, weekday: "long" }).format(date);
+    const weekdayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
+    weekday = weekdayMap[weekdayName];
+    hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: timezone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date));
+  } catch (_) {
+    const date = new Date(time * 1000);
+    weekday = (date.getUTCDay() + 6) % 7;
+    hour = date.getUTCHours();
+  }
+  const point = profileWeek[String(weekday)]?.[hour];
+  return point?.ready ? point : null;
+}
+
 export function nativeHistoryBand(geometry) {
-  const data = alignedHistoryData(geometry);
-  if (!geometry.band) return { data, series: [], bands: [] };
+  let data = alignedHistoryData(geometry);
+  if (!geometry.band && !geometry.profileWeek) return { data, series: [], bands: [] };
   if (data[0][0] > geometry.start) {
     data[0].unshift(geometry.start);
     data.slice(1).forEach((values) => values.unshift(undefined));
@@ -606,14 +727,51 @@ export function nativeHistoryBand(geometry) {
     data[0].push(geometry.end);
     data.slice(1).forEach((values) => values.push(undefined));
   }
+  if (geometry.profileWeek) {
+    const oldTimes = data[0];
+    const oldSeries = data.slice(1);
+    const hourlyTimes = [];
+    for (let time = Math.ceil(geometry.start / 3600) * 3600; time <= geometry.end; time += 3600) {
+      hourlyTimes.push(time);
+    }
+    const times = [...new Set([...oldTimes, geometry.start, geometry.end, ...hourlyTimes])].sort((left, right) => left - right);
+    data = [times, ...oldSeries.map((values) => {
+      const oldValues = new Map(oldTimes.map((time, index) => [time, values[index]]));
+      return times.map((time) => oldValues.has(time) ? oldValues.get(time) : undefined);
+    })];
+  }
   const upperIndex = data.length;
   const lowerIndex = upperIndex + 1;
-  data.push(data[0].map(() => geometry.band[1]), data[0].map(() => geometry.band[0]));
-  const series = ["Obergrenze", "Untergrenze"].map((label) => ({
-    label, class: "history-boundary", auto: false, width: 1,
-    stroke: "rgba(45, 180, 160, .6)", dash: [5, 5], points: { show: false },
-  }));
-  return { data, series, bands: [{ series: [upperIndex, lowerIndex], fill: "rgba(45, 180, 160, .10)" }] };
+  if (!data[0].length && geometry.profileWeek) {
+    data[0] = [geometry.start, geometry.end];
+    data.slice(1).forEach((values) => values.splice(0, values.length, undefined, undefined));
+  }
+  const upper = data[0].map((time) => {
+    const point = profilePoint(geometry.profileWeek, time, geometry.timezone);
+    if (!point) return geometry.band?.[1];
+    const nextHour = profilePoint(geometry.profileWeek, time + 3600, geometry.timezone);
+    if (!nextHour) return point.band_high;
+    const hourStart = time - (time % 3600);
+    const fraction = Math.max(0, Math.min(1, (time - hourStart) / 3600));
+    return point.band_high + (nextHour.band_high - point.band_high) * fraction;
+  });
+  const lower = data[0].map((time) => {
+    const point = profilePoint(geometry.profileWeek, time, geometry.timezone);
+    if (!point) return geometry.band?.[0];
+    const nextHour = profilePoint(geometry.profileWeek, time + 3600, geometry.timezone);
+    if (!nextHour) return point.band_low;
+    const hourStart = time - (time % 3600);
+    const fraction = Math.max(0, Math.min(1, (time - hourStart) / 3600));
+    return point.band_low + (nextHour.band_low - point.band_low) * fraction;
+  });
+  data.push(upper, lower);
+  const series = [
+    { label: "Obergrenze", class: "history-boundary-upper", auto: false, width: ANOMALY_PROFILE_WIDTHS.upper, show: true,
+      stroke: ANOMALY_PROFILE_COLORS.upper, dash: [7, 5], points: { show: false } },
+    { label: "Untergrenze", class: "history-boundary-lower", auto: false, width: ANOMALY_PROFILE_WIDTHS.lower, show: true,
+      stroke: ANOMALY_PROFILE_COLORS.lower, dash: [7, 5], points: { show: false } },
+  ];
+  return { data, series, bands: [{ series: [upperIndex, lowerIndex], fill: ANOMALY_PROFILE_COLORS.band }] };
 }
 
 export function historyMarkerIndices(points, times, start, end) {
@@ -1183,15 +1341,20 @@ export function smoothCurvePath(points, x, y, extendTo = null) {
   return parts.join(" ");
 }
 
-export function powerHistoryGeometry(series, start, end, width, height, smoothingSeconds = 0, language, { signed = false, band } = {}) {
+export function powerHistoryGeometry(series, start, end, width, height, smoothingSeconds = 0, language, { signed = false, band, profileWeek, timezone } = {}) {
   const watts = series.filter(({ unit }) => unit === "W" || unit === "kW").map((item) => ({
     ...item, points: item.points.map(([time, value]) => [time, signed || value >= 0 ? value * (item.unit === "kW" ? 1000 : 1) : NaN]),
   }));
   const powerBand = band?.map((value) => Number.isFinite(value) ? value * (series[0]?.unit === "kW" ? 1000 : 1) : NaN);
-  return historyGeometry(watts, start, end, width, height, smoothingSeconds, language, { power: true, band: powerBand });
+  const powerProfileWeek = profileWeek ? Object.fromEntries(Object.entries(profileWeek).map(([weekday, hours]) => [weekday, hours.map((point) => point.ready ? {
+    ...point,
+    band_low: point.band_low * (series[0]?.unit === "kW" ? 1000 : 1),
+    band_high: point.band_high * (series[0]?.unit === "kW" ? 1000 : 1),
+  } : point)])) : null;
+  return historyGeometry(watts, start, end, width, height, smoothingSeconds, language, { power: true, band: powerBand, profileWeek: powerProfileWeek, timezone });
 }
 
-export function historyGeometry(series, start, end, width, height, smoothingSeconds = 0, language, { power = false, band } = {}) {
+export function historyGeometry(series, start, end, width, height, smoothingSeconds = 0, language, { power = false, band, profileWeek, timezone } = {}) {
   if (!(end > start) || !series.length) return null;
   const right = width - 8;
   const top = 8;
@@ -1208,6 +1371,15 @@ export function historyGeometry(series, start, end, width, height, smoothingSeco
   const hasBand = band?.every(Number.isFinite) && band[1] >= band[0];
   let minValue = hasBand ? band[0] : Infinity;
   let maxValue = hasBand ? band[1] : -Infinity;
+  if (profileWeek) {
+    for (const hours of Object.values(profileWeek)) {
+      for (const point of hours) {
+        if (!point?.ready) continue;
+        if (Number.isFinite(point.band_low)) minValue = Math.min(minValue, point.band_low);
+        if (Number.isFinite(point.band_high)) maxValue = Math.max(maxValue, point.band_high);
+      }
+    }
+  }
   for (const item of normalized) {
     for (const [, value] of item.points) {
       if (!Number.isFinite(value)) continue;
@@ -1252,7 +1424,7 @@ export function historyGeometry(series, start, end, width, height, smoothingSeco
     const path = smoothCurvePath(item.points, x, y, last && Number.isFinite(last[1]) ? right : null);
     return path ? { role: item.role, label: item.label, color: item.color, path } : null;
   }).filter((item) => item);
-  return { left, right, top, bottom, grid, ticks, lines, minValue, maxValue, start, end, language, power, series: normalized, band: hasBand ? band : null, bandTop: hasBand ? y(band[1]) : null, bandBottom: hasBand ? y(band[0]) : null };
+  return { left, right, top, bottom, grid, ticks, lines, minValue, maxValue, start, end, language, power, series: normalized, band: hasBand ? band : null, profileWeek: profileWeek || null, timezone: timezone || null, bandTop: hasBand && !profileWeek ? y(band[1]) : null, bandBottom: hasBand && !profileWeek ? y(band[0]) : null };
 }
 
 function historyHeading(title, config, hass) {
@@ -1433,24 +1605,135 @@ export class PowermeshAnomalyCard extends HTMLElement {
     }
   }
 
+  _renderProfileCurve(container, monitor, profileWeek, language) {
+    if (!profileWeek) return;
+    const text = (value) => widgetText(this._hass, value);
+    const weekday = Object.keys(profileWeek).map((key) => Number(key)).includes(monitor.profile_key ? Number(monitor.profile_key.split("-")[0]) : -1)
+      ? monitor.profile_key.split("-")[0]
+      : Object.keys(profileWeek)[0];
+    const points = (profileWeek[weekday] || []).filter((point) => point.ready);
+    if (!points.length) return;
+
+    const width = 360;
+    const height = 156;
+    const left = 42;
+    const right = width - 8;
+    const top = 8;
+    const bottom = height - 24;
+    const values = points.flatMap((point) => [point.band_low, point.reference, point.band_high].filter(Number.isFinite));
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min || 1;
+    const x = (index) => left + (index / 23) * (right - left);
+    const y = (value) => bottom - ((value - min) / span) * (bottom - top);
+
+    const svgChart = svg("svg", { class: "energy-chart", viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: "none", role: "img", "aria-label": `${text("Dynamischer Normalbereich")}: ${monitor.name || monitor.entity_id}` });
+    for (let index = 0; index <= 4; index++) {
+      const yLine = top + ((bottom - top) * index / 4);
+      svgChart.append(svg("line", { class: "energy-grid", x1: left, x2: right, y1: yLine, y2: yLine, opacity: 0.45 }));
+    }
+
+    const bandPath = [
+      ...points.map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.band_high)}`),
+      ...points.slice().reverse().map((point, index) => `L ${x(points.length - 1 - index)} ${y(point.band_low)}`),
+      "Z",
+    ].join(" ");
+    svgChart.append(svg("path", { class: "profile-band", d: bandPath, fill: ANOMALY_PROFILE_COLORS.band, "fill-opacity": "1" }));
+
+    const line = (field, className) => {
+      const path = points.map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point[field])}`).join(" ");
+      svgChart.append(svg("path", { class: className, d: path, fill: "none" }));
+    };
+    line("band_high", "profile-upper");
+    line("reference", "profile-reference");
+    line("band_low", "profile-lower");
+
+    [0, 6, 12, 18, 23].forEach((hour) => {
+      const label = svg("text", { class: "energy-axis", x: x(hour), y: height - 5, "text-anchor": hour === 0 ? "start" : hour === 23 ? "end" : "middle" });
+      label.textContent = `${String(hour).padStart(2, "0")}:00`;
+      svgChart.append(label);
+    });
+
+    const legend = el("div", "history-legend");
+    legend.append(
+      el("span", "history-legend-item", `${text("Obergrenze")}: ${text("dynamisch")}`),
+      el("span", "history-legend-item", `${text("Untergrenze")}: ${text("dynamisch")}`),
+    );
+    container.append(svgChart, legend);
+  }
+
   _renderMonitorHistory(monitor, language) {
     const container = el("div", "monitor-history");
+    if (typeof container.style?.setProperty === "function") {
+      container.style.setProperty("--anomaly-profile-upper", ANOMALY_PROFILE_COLORS.upper);
+      container.style.setProperty("--anomaly-profile-reference", ANOMALY_PROFILE_COLORS.reference);
+      container.style.setProperty("--anomaly-profile-lower", ANOMALY_PROFILE_COLORS.lower);
+      container.style.setProperty("--anomaly-profile-band", ANOMALY_PROFILE_COLORS.band);
+    }
     const text = (value) => widgetText(this._hass, value);
     container.append(historyHeading(text("Verlauf"), this._config, this._hass));
     const message = (text) => {
       container.append(el("div", "history-empty", text));
       return container;
     };
-    const history = this._history;
-    if (!history || this._historyKey?.split("|")[1]?.split(",").includes(monitor.entity_id) !== true) {
-      return message(text("Verlauf wird geladen …"));
+    let history = this._history;
+    const profileWeek = monitor.profile_week ?? monitor.profileWeek ?? (monitor.profile_day ? Object.fromEntries(Array.from({ length: 7 }, (_, weekday) => [String(weekday), monitor.profile_day])) : null);
+    if (profileWeek) {
+      const end = Date.now() / 1000;
+      const start = end - this._config.history_hours * 3600;
+      const fallbackPoints = [];
+      for (let time = start; time <= end; time += 3600) {
+        const date = new Date(time * 1000);
+        const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, weekday: "long" }).format(date);
+        const weekdayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
+        const weekday = weekdayMap[weekdayName];
+        const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date));
+        const profile = profileWeek[String(weekday)]?.[hour];
+        if (profile?.ready) fallbackPoints.push([time, profile.reference]);
+      }
+      history = { start, end, series: { [monitor.entity_id]: fallbackPoints } };
     }
-    if (history.error) return message(text("Verlauf nicht verfügbar."));
+    if (!history || this._historyKey?.split("|")[1]?.split(",").includes(monitor.entity_id) !== true) {
+      if (profileWeek) {
+        const end = Date.now() / 1000;
+        const start = end - this._config.history_hours * 3600;
+        const fallbackPoints = [];
+        for (let time = start; time <= end; time += 3600) {
+          const date = new Date(time * 1000);
+          const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, weekday: "long" }).format(date);
+          const weekdayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
+          const weekday = weekdayMap[weekdayName];
+          const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date));
+          const profile = profileWeek[String(weekday)]?.[hour];
+          if (profile?.ready) fallbackPoints.push([time, profile.reference]);
+        }
+        history = { start, end, series: { [monitor.entity_id]: fallbackPoints } };
+      } else {
+        return message(text("Verlauf wird geladen …"));
+      }
+    }
     const label = monitor.name || monitor.entity_id;
-    const series = [{ label, unit: monitor.unit, color: "var(--primary-color)", points: history.series[monitor.entity_id] || [] }];
+    let points = history.error ? [] : (history.series[monitor.entity_id] || []);
+    if (!points.some(([, value]) => Number.isFinite(value)) && profileWeek) {
+      const end = Date.now() / 1000;
+      const start = end - this._config.history_hours * 3600;
+      points = [];
+      for (let time = start; time <= end; time += 3600) {
+        const date = new Date(time * 1000);
+        const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, weekday: "long" }).format(date);
+        const weekdayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
+        const weekday = weekdayMap[weekdayName];
+        const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date));
+        const profile = profileWeek[String(weekday)]?.[hour];
+        if (profile?.ready) points.push([time, profile.reference]);
+      }
+      history = { start, end, series: { [monitor.entity_id]: points } };
+    }
+    if (history.error && points.length === 0) return message(text("Verlauf nicht verfügbar."));
+    const series = [{ label: profileWeek && points.length ? `${text("Gelernter Verlauf")}: ${label}` : label, unit: monitor.unit, color: ANOMALY_PROFILE_COLORS.reference, points }];
     const band = monitor.kind === "baseline" ? [monitor.band_low, monitor.band_high] : undefined;
     const geometryForUnit = monitor.unit === "W" || monitor.unit === "kW" ? powerHistoryGeometry : historyGeometry;
-    const geometry = geometryForUnit(series, history.start, history.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, this._config.smoothing_minutes * 60, language, { signed: true, band });
+    const geometry = geometryForUnit(series, history.start, history.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, this._config.smoothing_minutes * 60, language, { signed: true, band, profileWeek, timezone: this._hass?.config?.time_zone });
     if (!geometry) return message(text("Keine Werte im Zeitraum."));
     const chartContainer = el("div", "history-chart");
     const description = `${text("Verlauf")}: ${label}${geometry.bandTop != null ? ` ${text("mit Normalbereich")}` : ""}`;

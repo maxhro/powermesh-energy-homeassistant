@@ -6,4 +6,6 @@ __pycache__/
 *.zip
 dist/
 .vscode/
+.ha-docker-test/
+.ha-local-test/
 

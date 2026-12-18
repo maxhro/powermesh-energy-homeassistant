@@ -129,6 +129,7 @@ const {
   nativeHistoryBand, historyMarkerIndices, historyAreaGradient,
   resolveGridImportPower, simulateDiscPhysics, extractWatts, isPowerSensor,
   estimatePowerFromEnergyChanges, computeFerrarisDrumPositions, ferrarisSerialNumber,
+  ANOMALY_PROFILE_COLORS, ANOMALY_PROFILE_WIDTHS,
   drawFerrarisDiscCanvas, widgetLanguage, widgetText, widgetStatus,
 } = await import(`data:text/javascript;base64,${Buffer.from(cardSource).toString('base64')}`);
 const now = Date.parse('2026-11-05T12:00:00Z');
@@ -300,7 +301,7 @@ test('native history band uses normalized limits without changing measured serie
   const geometry = powerHistoryGeometry([{ unit: 'kW', points: [[10, 1], [20, NaN]] }], 0, 100, 360, 156, 0, 'de', { band: [0.2, 1.4] });
   const native = nativeHistoryBand(geometry);
   assert.deepEqual(native.data, [[0, 10, 20, 100], [undefined, 1000, null, undefined], [1400, 1400, 1400, 1400], [200, 200, 200, 200]]);
-  assert.deepEqual(native.bands, [{ series: [2, 3], fill: 'rgba(45, 180, 160, .10)' }]);
+  assert.deepEqual(native.bands, [{ series: [2, 3], fill: ANOMALY_PROFILE_COLORS.band }]);
   assert.equal(native.series.length, 2);
   assert.ok(native.series.every((series) => series.auto === false && series.points.show === false));
   const noBand = historyGeometry([{ unit: '°C', points: [[0, 20], [100, 21]] }], 0, 100, 360, 156);
@@ -312,6 +313,85 @@ test('native history band uses normalized limits without changing measured serie
   const multipleBand = nativeHistoryBand(multiple);
   assert.deepEqual(multipleBand.bands[0].series, [3, 4]);
   assert.deepEqual(multipleBand.data.slice(0, 3), alignedHistoryData(multiple));
+});
+
+test('anomaly profile uses one centralized color and width mapping', () => {
+  assert.deepEqual(ANOMALY_PROFILE_COLORS, {
+    upper: '#dc8448',
+    reference: '#18a9c2',
+    lower: '#2db4a0',
+    band: 'rgba(66, 122, 59, .55)',
+  });
+  assert.deepEqual(ANOMALY_PROFILE_WIDTHS, { upper: 2.5, reference: 2, lower: 2.5 });
+});
+
+test('anomaly monitor renders one interactive uPlot history without duplicate SVG profile', () => {
+  const monitorMethod = cardSource.slice(cardSource.indexOf('_renderMonitorHistory(monitor, language)'), cardSource.indexOf('_timeline(findings, language)'));
+  assert.doesNotMatch(monitorMethod, /_renderProfileCurve\(/);
+  assert.match(monitorMethod, /addEventListener\("wheel", wheelZoom/);
+  assert.match(monitorMethod, /addEventListener\("pointerdown", panDown/);
+  assert.match(monitorMethod, /addEventListener\("pointermove", panMove/);
+});
+
+test('history plot geometry key changes for dynamic profile bands', () => {
+  const geometryKey = (geometry) => JSON.stringify({ start: geometry.start, end: geometry.end, profileWeek: geometry.profileWeek, band: geometry.band });
+  const first = { start: 0, end: 86400, band: [900, 1400], profileWeek: { 0: [{ ready: true, band_low: 900, band_high: 1400 }] } };
+  const changed = { start: 0, end: 86400, band: [900, 1400], profileWeek: { 0: [{ ready: true, band_low: 800, band_high: 1500 }] } };
+  assert.notEqual(geometryKey(first), geometryKey(changed));
+});
+
+test('native history band follows day and week profile boundaries', () => {
+  const profileWeek = Object.fromEntries(Array.from({ length: 7 }, (_, weekday) => [String(weekday), Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    ready: true,
+    band_low: 900 + hour * 10,
+    band_high: 1400 + hour * 10,
+  }))]));
+  const geometry = powerHistoryGeometry(
+    [{ unit: 'W', points: [[0, 1000], [3600, 1100]] }],
+    0,
+    3600,
+    360,
+    156,
+    0,
+    'en',
+    { profileWeek, timezone: 'UTC' }
+  );
+  const native = nativeHistoryBand(geometry);
+  assert.equal(native.series.length, 2);
+  assert.equal(native.bands.length, 1);
+  assert.ok(native.data[0].length >= 2);
+  assert.ok(native.data.at(-2).every((value) => Number.isFinite(value)));
+  assert.ok(native.data.at(-1).every((value) => Number.isFinite(value)));
+  assert.ok(native.data.at(-2).some((value, index) => index > 0 && value !== native.data.at(-2)[index - 1]));
+});
+
+test('dynamic profile week produces curved upper and lower boundaries', () => {
+  const profileWeek = Object.fromEntries(Array.from({ length: 7 }, (_, weekday) => [String(weekday), Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    ready: true,
+    band_low: 900 + hour * 25,
+    band_high: 1400 + hour * 25,
+  }))]));
+  const geometry = powerHistoryGeometry(
+    [{ unit: 'W', points: [[0, 1000], [21600, 1200], [43200, 1800], [86400, 2500]] }],
+    0,
+    86400,
+    360,
+    156,
+    0,
+    'de',
+    { profileWeek, timezone: 'UTC' }
+  );
+  const native = nativeHistoryBand(geometry);
+  const upper = native.data.at(-2);
+  const lower = native.data.at(-1);
+  assert.ok(new Set(upper).size > 1);
+  assert.ok(new Set(lower).size > 1);
+  assert.ok(upper.every((value, index) => value >= lower[index]));
+  assert.ok(native.data[0].some((time) => time % 3600 === 0));
+  assert.ok(native.data.at(-2).length === native.data[0].length);
+  assert.ok(native.data.at(-1).length === native.data[0].length);
 });
 
 test('native history markers select the last observed point in the viewport, not a held edge or an unavailable value', () => {

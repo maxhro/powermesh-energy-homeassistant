@@ -459,8 +459,36 @@ class AnomalyMonitor:
         return track.mean is not None and track.samples >= MIN_SAMPLES and track.observed >= LEARN_SECONDS
 
     def _profile_key(self, ts: float) -> str:
-        moment = dt_util.utc_from_timestamp(ts)
+        moment = dt_util.as_local(dt_util.utc_from_timestamp(ts))
         return f"{moment.weekday()}-{moment.hour}"
+
+    def _profile_curve(self, track: Track, weekday: int) -> list[dict[str, Any]]:
+        if track.kind != KIND_BASELINE:
+            return []
+        curve = []
+        for hour in range(24):
+            profile = track.hourly_profiles.get(f"{weekday}-{hour}")
+            ready = (
+                isinstance(profile, dict)
+                and int(profile.get("samples", 0)) >= PROFILE_MIN_SAMPLES
+                and float(profile.get("observed", 0.0)) >= PROFILE_MIN_OBSERVED_SECONDS
+            )
+            if not ready:
+                curve.append({"hour": hour, "ready": False})
+                continue
+            mean = float(profile["mean"])
+            scale = max(float(profile["dev"]), _floor(track.device_class, track.unit), RELATIVE_FLOOR * abs(mean))
+            curve.append({
+                "hour": hour,
+                "ready": True,
+                "reference": _round(mean),
+                "band_low": _round(mean - self.threshold * scale),
+                "band_high": _round(mean + self.threshold * scale),
+            })
+        return curve
+
+    def _profile_week(self, track: Track) -> dict[str, list[dict[str, Any]]]:
+        return {str(weekday): self._profile_curve(track, weekday) for weekday in range(7)}
 
     def _learn_profile(self, track: Track, ts: float) -> None:
         if track.last_value is None or track.last_ts is None:
@@ -674,8 +702,11 @@ class AnomalyMonitor:
                 item["learning"] = round(min(1.0, track.samples / MIN_SAMPLES, track.observed / LEARN_SECONDS), 2)
                 profile_key = self._profile_key(now)
                 profile = self._ready_profile(track, now)
+                weekday = int(profile_key.split("-", 1)[0])
                 item["profile_key"] = profile_key
                 item["profile_ready"] = profile is not None
+                item["profile_day"] = self._profile_curve(track, weekday)
+                item["profile_week"] = self._profile_week(track)
                 if self._ready(track):
                     if profile is not None:
                         mean = float(profile["mean"])
