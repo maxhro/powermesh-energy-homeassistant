@@ -632,6 +632,18 @@ test('powermesh-meter-card provides editor element, stub config and registers in
   assert.match(cardSource, /customElements\.define\("powermesh-meter-card-editor", PowermeshMeterCardEditor\)/);
 });
 
+test('powermesh-meter-card ferraris power info has no text variable collision', () => {
+  assert.doesNotThrow(() => {
+    const card = new PowermeshMeterCard();
+    card._hass = { locale: { language: 'de' }, states: {} };
+    const result = card._formatFerrarisPowerInfo(
+      { disk_power_entity: 'sensor.grid_power' },
+      { active: true, power: 900, duration: 1, reverse: false, estimated: false, hasPowerValue: true }
+    );
+    assert.equal(result.text, '900 W');
+  });
+});
+
 test('powermesh-meter-card can disable the optional ferraris disc animation', () => {
   const card = Object.create(PowermeshMeterCard.prototype);
   card._discAnimations = new Map();

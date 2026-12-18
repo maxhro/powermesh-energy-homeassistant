@@ -129,6 +129,24 @@ async def test_learned_range_deviation_notification_and_acknowledge(hass):
     assert monitor.snapshot["recent"][0]["type"] == "deviation"
 
 
+async def test_hourly_weekday_profile_precedes_global_range(hass):
+    entry = monitor_entry()
+    entry.add_to_hass(hass)
+    monitor = AnomalyMonitor(hass, entry)
+
+    ts = T0
+    for week in range(8):
+        observation_ts = ts + week * 7 * 86400
+        monitor.observe(WASHER, 95.0, observation_ts, POWER)
+        monitor.observe(WASHER, 105.0, observation_ts + 1800, POWER)
+
+    track = monitor._tracks[WASHER]
+    key = monitor._profile_key(ts)
+    profile = track.hourly_profiles[key]
+    assert int(profile["samples"]) >= 7
+    assert float(profile["observed"]) >= const.PROFILE_MIN_OBSERVED_SECONDS
+
+
 async def test_short_spike_is_not_reported(hass):
     entry = monitor_entry()
     entry.add_to_hass(hass)

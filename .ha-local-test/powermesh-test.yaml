@@ -1,0 +1,100 @@
+title: Powermesh Test
+views:
+  - title: Überblick
+    icon: mdi:flash-outline
+    path: overview
+    cards:
+      - type: custom:powermesh-anomaly-card
+        entity: sensor.powermesh_test_auffalligkeiten
+        show_header: true
+        show_learning_bar: true
+        show_history: true
+        history_hours: 24
+        show_timeline: true
+        timeline_days: 7
+
+      - type: custom:powermesh-energy-card
+        entity: sensor.powermesh_test_energy_overview
+        show_header: true
+        show_history: true
+        history_hours: 24
+        smoothing_minutes: 5
+        solar_power:
+          - sensor.powermesh_beispiel_pv_leistung
+        grid_import_power:
+          - sensor.powermesh_beispiel_netzbezug
+        grid_export_power:
+          - sensor.powermesh_beispiel_netz_einspeisung
+        battery_soc:
+          - sensor.powermesh_beispiel_batteriestand
+
+  - title: Zähler
+    icon: mdi:counter
+    path: meters
+    cards:
+      - type: custom:powermesh-meter-card
+        entity: sensor.powermesh_beispiel_zahlerstand_bezug
+        name: Netzbezug
+        style: ferraris
+        disk_power_entity: sensor.powermesh_beispiel_netzbezug
+        decimals: 2
+
+      - type: custom:powermesh-meter-card
+        entity: sensor.powermesh_beispiel_zahlerstand_bezug
+        name: EBZ Bezug
+        style: ebz
+        disk_power_entity: sensor.powermesh_beispiel_netzbezug
+        decimals: 2
+
+      - type: custom:powermesh-meter-card
+        entity: sensor.powermesh_beispiel_zahlerstand_bezug
+        name: EMH Bezug
+        style: emh
+        disk_power_entity: sensor.powermesh_beispiel_netzbezug
+        decimals: 2
+
+      - type: custom:powermesh-meter-card
+        entity: sensor.powermesh_beispiel_zahlerstand_bezug
+        name: Modern
+        style: modern
+        decimals: 2
+
+      - type: custom:powermesh-meter-card
+        entity: sensor.powermesh_beispiel_zahlerstand_bezug
+        name: Nixie
+        style: nixie
+        decimals: 2
+
+      - type: custom:powermesh-meter-card
+        entity: sensor.powermesh_beispiel_zahlerstand_bezug
+        name: VFD
+        style: vfd
+        decimals: 2
+
+  - title: Verbrauchsdaten
+    icon: mdi:chart-line
+    path: sources
+    cards:
+      - type: entities
+        title: Synthetische Sensoren
+        entities:
+          - sensor.powermesh_beispiel_waschmaschine_leistung
+          - sensor.powermesh_beispiel_waermepumpe_leistung
+          - sensor.powermesh_beispiel_pv_leistung
+          - sensor.powermesh_beispiel_wallbox_leistung
+          - sensor.powermesh_beispiel_netzbezug
+          - sensor.powermesh_beispiel_netz_einspeisung
+          - sensor.powermesh_beispiel_raumtemperatur
+          - sensor.powermesh_beispiel_zahlerstand_bezug
+          - sensor.powermesh_beispiel_batteriestand
+
+      - type: history-graph
+        title: Leistungen
+        hours_to_show: 24
+        refresh_interval: 60
+        entities:
+          - sensor.powermesh_beispiel_waschmaschine_leistung
+          - sensor.powermesh_beispiel_waermepumpe_leistung
+          - sensor.powermesh_beispiel_pv_leistung
+          - sensor.powermesh_beispiel_wallbox_leistung
+          - sensor.powermesh_beispiel_netzbezug

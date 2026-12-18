@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "minor_version": 2,
+  "key": "repairs.issue_registry",
+  "data": {
+    "issues": [
+      {
+        "created": "2026-12-17T16:18:10.536266+00:00",
+        "dismissed_version": null,
+        "domain": "http",
+        "is_persistent": false,
+        "issue_id": "deprecated_yaml"
+      },
+      {
+        "created": "2026-12-17T16:18:47.131824+00:00",
+        "dismissed_version": null,
+        "domain": "homeassistant",
+        "is_persistent": false,
+        "issue_id": "deprecated_method"
+      },
+      {
+        "created": "2026-12-17T16:18:47.341528+00:00",
+        "dismissed_version": null,
+        "domain": "homeassistant_alerts",
+        "is_persistent": false,
+        "issue_id": "orjson.markdown_homeassistant"
+      },
+      {
+        "created": "2026-12-17T16:23:16.581765+00:00",
+        "dismissed_version": null,
+        "domain": "http",
+        "is_persistent": false,
+        "issue_id": "yaml_still_present_after_migration"
+      },
+      {
+        "created": "2026-12-17T16:23:16.585775+00:00",
+        "dismissed_version": null,
+        "domain": "lovelace",
+        "is_persistent": false,
+        "issue_id": "yaml_mode_deprecated"
+      }
+    ]
+  }
+}

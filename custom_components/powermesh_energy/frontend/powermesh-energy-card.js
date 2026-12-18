@@ -3159,16 +3159,16 @@ export class PowermeshMeterCard extends HTMLElement {
   }
 
   _formatFerrarisPowerInfo(item, speed) {
-    const text = (value) => widgetText(this._hass, value);
+    const translate = (value) => widgetText(this._hass, value);
     const isExport = speed.active && speed.power < 0;
     const absW = Math.abs(Math.round(speed.power || 0));
     if (item.disk_power_entity) {
-      const text = !speed.active
-        ? `0 W · ${text("Stillstand")}`
+      const powerText = !speed.active
+        ? `0 W · ${translate("Stillstand")}`
         : isExport
-          ? `–${absW} W · ${text("Rücklauf")}`
+          ? `–${absW} W · ${translate("Rücklauf")}`
           : `${absW} W`;
-      return { text, isExport, estimated: false };
+      return { text: powerText, isExport, estimated: false };
     }
     if (speed.active) {
       const text = isExport

@@ -32,6 +32,8 @@ from .const import (
     DEFAULT_SENSITIVITY,
     DOMAIN,
     MAX_MONITORS,
+    PROFILE_MIN_OBSERVED_SECONDS,
+    PROFILE_MIN_SAMPLES,
     SENSITIVITY_OPTIONS,
     STORAGE_VERSION,
 )
@@ -198,6 +200,7 @@ class Track:
     pending_since: float | None = None
     drop: dict[str, float] | None = None
     score: float | None = None
+    hourly_profiles: dict[str, dict[str, float | int]] = field(default_factory=dict)
     last_reset: float | None = None
     notified: dict[str, float] = field(default_factory=dict)
     findings: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -216,6 +219,25 @@ class Track:
             return cls(entity_id)
         if track.drop is not None and not isinstance(track.drop, dict):
             track.drop = None
+        if not isinstance(track.hourly_profiles, dict):
+            track.hourly_profiles = {}
+        else:
+            clean_profiles = {}
+            for key, profile in track.hourly_profiles.items():
+                if not isinstance(key, str) or not isinstance(profile, dict):
+                    continue
+                if not all(name in profile for name in ("mean", "dev", "samples", "observed")):
+                    continue
+                try:
+                    clean_profiles[key] = {
+                        "mean": float(profile["mean"]),
+                        "dev": float(profile["dev"]),
+                        "samples": int(profile["samples"]),
+                        "observed": float(profile["observed"]),
+                    }
+                except (TypeError, ValueError, OverflowError):
+                    continue
+            track.hourly_profiles = clean_profiles
         # Outages and pending checks never span a restart.
         track.missing_since = None
         track.pending_since = None
@@ -227,6 +249,7 @@ class Track:
         self.dev = 0.0
         self.samples = 0
         self.observed = 0.0
+        self.hourly_profiles = {}
         self.pending_since = None
         self.score = None
 
@@ -430,13 +453,49 @@ class AnomalyMonitor:
         track.dev += alpha * (abs(error) - track.dev)
         track.observed += elapsed
         track.samples += 1
+        self._learn_profile(track, ts)
 
     def _ready(self, track: Track) -> bool:
         return track.mean is not None and track.samples >= MIN_SAMPLES and track.observed >= LEARN_SECONDS
 
+    def _profile_key(self, ts: float) -> str:
+        moment = dt_util.utc_from_timestamp(ts)
+        return f"{moment.weekday()}-{moment.hour}"
+
+    def _learn_profile(self, track: Track, ts: float) -> None:
+        if track.last_value is None or track.last_ts is None:
+            return
+        elapsed = min(ts - track.last_ts, MAX_GAP_SECONDS)
+        if elapsed <= 0:
+            return
+        key = self._profile_key(track.last_ts)
+        profile = track.hourly_profiles.setdefault(key, {"mean": track.last_value, "dev": 0.0, "samples": 0, "observed": 0.0})
+        mean = float(profile["mean"])
+        dev = float(profile["dev"])
+        alpha = 1.0 - math.exp(-elapsed / TAU_SECONDS)
+        error = track.last_value - mean
+        profile["mean"] = mean + alpha * error
+        profile["dev"] = dev + alpha * (abs(error) - dev)
+        profile["observed"] = float(profile["observed"]) + elapsed
+        profile["samples"] = int(profile["samples"]) + 1
+
+    def _ready_profile(self, track: Track, ts: float) -> dict[str, float | int] | None:
+        profile = track.hourly_profiles.get(self._profile_key(ts))
+        if profile is None:
+            return None
+        if int(profile["samples"]) < PROFILE_MIN_SAMPLES:
+            return None
+        if float(profile["observed"]) < PROFILE_MIN_OBSERVED_SECONDS:
+            return None
+        return profile
+
     def _scale(self, track: Track) -> float:
         assert track.mean is not None
         return max(track.dev, _floor(track.device_class, track.unit), RELATIVE_FLOOR * abs(track.mean))
+
+    def _scale_profile(self, track: Track, profile: dict[str, float | int]) -> float:
+        mean = float(profile["mean"])
+        return max(float(profile["dev"]), _floor(track.device_class, track.unit), RELATIVE_FLOOR * abs(mean))
 
     def _evaluate(self, track: Track, value: float, ts: float) -> None:
         if track.mean is None:
@@ -446,7 +505,14 @@ class AnomalyMonitor:
             track.score = None
             track.pending_since = None
             return
-        track.score = abs(value - track.mean) / self._scale(track)
+        profile = self._ready_profile(track, ts)
+        if profile is not None:
+            mean = float(profile["mean"])
+            scale = self._scale_profile(track, profile)
+        else:
+            mean = track.mean
+            scale = self._scale(track)
+        track.score = abs(value - mean) / scale
         if track.score >= self.threshold:
             if track.pending_since is None:
                 track.pending_since = ts
@@ -463,12 +529,18 @@ class AnomalyMonitor:
             or track.last_value is None
         ):
             return
-        scale = self._scale(track)
+        profile = self._ready_profile(track, track.pending_since)
+        if profile is not None:
+            mean = float(profile["mean"])
+            scale = self._scale_profile(track, profile)
+        else:
+            mean = track.mean
+            scale = self._scale(track)
         self._raise(track, FINDING_DEVIATION, track.pending_since, {
             "value": track.last_value,
-            "reference": track.mean,
-            "band_low": track.mean - self.threshold * scale,
-            "band_high": track.mean + self.threshold * scale,
+            "reference": mean,
+            "band_low": mean - self.threshold * scale,
+            "band_high": mean + self.threshold * scale,
             "direction": "above" if track.last_value > track.mean else "below",
             "unit": track.unit,
         })
@@ -600,11 +672,20 @@ class AnomalyMonitor:
             }
             if track.kind == KIND_BASELINE and track.mean is not None:
                 item["learning"] = round(min(1.0, track.samples / MIN_SAMPLES, track.observed / LEARN_SECONDS), 2)
+                profile_key = self._profile_key(now)
+                profile = self._ready_profile(track, now)
+                item["profile_key"] = profile_key
+                item["profile_ready"] = profile is not None
                 if self._ready(track):
-                    scale = self._scale(track)
-                    item["reference"] = _round(track.mean)
-                    item["band_low"] = _round(track.mean - self.threshold * scale)
-                    item["band_high"] = _round(track.mean + self.threshold * scale)
+                    if profile is not None:
+                        mean = float(profile["mean"])
+                        scale = self._scale_profile(track, profile)
+                    else:
+                        mean = track.mean
+                        scale = self._scale(track)
+                    item["reference"] = _round(mean)
+                    item["band_low"] = _round(mean - self.threshold * scale)
+                    item["band_high"] = _round(mean + self.threshold * scale)
             if track.last_reset is not None:
                 item["last_reset"] = _iso(track.last_reset)
             monitors.append(item)

@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "minor_version": 1,
+  "key": "powermesh_energy.01MA2MONITORPOWERMESH001T.monitor",
+  "data": {
+    "tracks": {
+      "sensor.powermesh_beispiel_raumtemperatur": {
+        "kind": "baseline",
+        "device_class": "temperature",
+        "unit": "°C",
+        "mean": 21.39876467211204,
+        "dev": 0.0020612567258765833,
+        "samples": 20,
+        "observed": 913.8058829307556,
+        "last_value": 21.5,
+        "last_ts": 1797526020.176117,
+        "missing_since": null,
+        "pending_since": null,
+        "drop": null,
+        "score": null,
+        "hourly_profiles": {
+          "3-16": {
+            "mean": 21.39876467211204,
+            "dev": 0.0020612567258765833,
+            "samples": 20,
+            "observed": 913.8058829307556
+          }
+        },
+        "last_reset": null,
+        "notified": {},
+        "findings": {}
+      },
+      "sensor.powermesh_beispiel_waschmaschine_leistung": {
+        "kind": "baseline",
+        "device_class": "power",
+        "unit": "W",
+        "mean": 534.3314584216703,
+        "dev": 5.821402577020322,
+        "samples": 20,
+        "observed": 913.8053119182587,
+        "last_value": 204.0,
+        "last_ts": 1797526020.174795,
+        "missing_since": null,
+        "pending_since": null,
+        "drop": null,
+        "score": null,
+        "hourly_profiles": {
+          "3-16": {
+            "mean": 534.3314584216703,
+            "dev": 5.821402577020322,
+            "samples": 20,
+            "observed": 913.8053119182587
+          }
+        },
+        "last_reset": null,
+        "notified": {},
+        "findings": {}
+      },
+      "sensor.powermesh_beispiel_waermepumpe_leistung": {
+        "kind": "baseline",
+        "device_class": "power",
+        "unit": "kW",
+        "mean": 2.805889465321469,
+        "dev": 0.010015992156548198,
+        "samples": 20,
+        "observed": 913.8060758113861,
+        "last_value": 1.4,
+        "last_ts": 1797526020.175773,
+        "missing_since": null,
+        "pending_since": null,
+        "drop": null,
+        "score": null,
+        "hourly_profiles": {
+          "3-16": {
+            "mean": 2.805889465321469,
+            "dev": 0.010015992156548198,
+            "samples": 20,
+            "observed": 913.8060758113861
+          }
+        },
+        "last_reset": null,
+        "notified": {},
+        "findings": {}
+      },
+      "sensor.powermesh_beispiel_zahlerstand_bezug": {
+        "kind": "counter",
+        "device_class": "energy",
+        "unit": "kWh",
+        "mean": null,
+        "dev": 0.0,
+        "samples": 0,
+        "observed": 0.0,
+        "last_value": 12357.37,
+        "last_ts": 1797526020.176207,
+        "missing_since": null,
+        "pending_since": null,
+        "drop": null,
+        "score": null,
+        "hourly_profiles": {},
+        "last_reset": null,
+        "notified": {},
+        "findings": {}
+      }
+    },
+    "recent": []
+  }
+}
