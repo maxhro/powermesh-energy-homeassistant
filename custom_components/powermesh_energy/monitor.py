@@ -569,7 +569,7 @@ class AnomalyMonitor:
             "reference": mean,
             "band_low": mean - self.threshold * scale,
             "band_high": mean + self.threshold * scale,
-            "direction": "above" if track.last_value > track.mean else "below",
+            "direction": "above" if track.last_value > mean else "below",
             "unit": track.unit,
         })
 

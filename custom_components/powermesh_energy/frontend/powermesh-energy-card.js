@@ -64,6 +64,12 @@ const widgetEnglish = {
   "Drehscheibe drehen lassen (Retro Ferraris)": "Animate disc (Retro Ferraris)",
   "Lokale Auffälligkeiten und Normalbereiche": "Local anomalies and normal ranges",
   "Multistyle-Zählerkarte (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)": "Multi-style meter card (Retro Ferraris, EBZ, EMH, Modern Clean, Nixie, 80s VFD)",
+  "Dynamisches Normalband: Ober- und Untergrenze": "Dynamic normal band: upper and lower bounds",
+  "Gelernter Verlauf": "Learned profile",
+  "Dynamischer Normalbereich": "Dynamic normal range",
+  "Obergrenze": "Upper bound",
+  "Untergrenze": "Lower bound",
+  "dynamisch": "dynamic",
 };
 
 export const ANOMALY_PROFILE_COLORS = Object.freeze({
@@ -367,11 +373,19 @@ let powermeshUPlot = null;
 
 function loadPowermeshUPlot() {
   if (powermeshUPlot) return powermeshUPlot;
+  let uPlotNavigator = typeof navigator !== "undefined" ? navigator : undefined;
+  if (uPlotNavigator?.language) {
+    try {
+      new Intl.NumberFormat(uPlotNavigator.language);
+    } catch {
+      uPlotNavigator = { language: "en-US" };
+    }
+  }
   const run = new Function("window", "document", "navigator", "globalThis", POWMESH_UPPLOT_SOURCE + "; return uPlot;");
   powermeshUPlot = run(
     typeof window !== "undefined" ? window : globalThis,
     typeof document !== "undefined" ? document : null,
-    typeof navigator !== "undefined" ? navigator : undefined,
+    uPlotNavigator,
     globalThis
   );
   if (typeof globalThis !== "undefined") globalThis.uPlot = powermeshUPlot;
@@ -546,10 +560,10 @@ export class PowermeshHistoryPlot extends HTMLElement {
       zoomIn.disabled = plot.scales.x.max - plot.scales.x.min <= 60;
       reset.disabled = zoomOut.disabled = plot.scales.x.min <= geometry.start && plot.scales.x.max >= geometry.end;
       if (this._plot === plot) this.settings.range = reset.disabled ? null : [plot.scales.x.min, plot.scales.x.max];
+      let rangeMinimum = undefined;
+      let rangeMaximum = undefined;
       if (hovered) {
         const cursorTime = data[0][index];
-        let rangeMinimum = undefined;
-        let rangeMaximum = undefined;
         if (geometry.profileWeek) {
           const point = profilePoint(geometry.profileWeek, cursorTime, geometry.timezone);
           const nextHour = profilePoint(geometry.profileWeek, cursorTime + 3600, geometry.timezone);
@@ -560,6 +574,9 @@ export class PowermeshHistoryPlot extends HTMLElement {
               : 0;
             rangeMinimum = point.band_low + ((nextHour?.band_low ?? point.band_low) - point.band_low) * fraction;
             rangeMaximum = point.band_high + ((nextHour?.band_high ?? point.band_high) - point.band_high) * fraction;
+          } else if (geometry.band) {
+            rangeMinimum = geometry.band[0];
+            rangeMaximum = geometry.band[1];
           }
         } else {
           const exactValues = geometry.series
@@ -1704,60 +1721,40 @@ export class PowermeshAnomalyCard extends HTMLElement {
       return container;
     };
     let history = this._history;
-    const profileWeek = monitor.profile_week ?? monitor.profileWeek ?? (monitor.profile_day ? Object.fromEntries(Array.from({ length: 7 }, (_, weekday) => [String(weekday), monitor.profile_day])) : null);
-    if (profileWeek) {
+    const rawProfileWeek = monitor.profile_week ?? monitor.profileWeek ?? (monitor.profile_day ? Object.fromEntries(Array.from({ length: 7 }, (_, weekday) => [String(weekday), monitor.profile_day])) : null);
+    const hasReadyProfile = Boolean(rawProfileWeek && Object.values(rawProfileWeek).some((hours) => Array.isArray(hours) && hours.some((point) => point?.ready)));
+    const profileWeek = hasReadyProfile ? rawProfileWeek : null;
+    const buildProfileFallback = () => {
       const end = Date.now() / 1000;
       const start = end - this._config.history_hours * 3600;
       const fallbackPoints = [];
       for (let time = start; time <= end; time += 3600) {
-        const date = new Date(time * 1000);
-        const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, weekday: "long" }).format(date);
-        const weekdayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
-        const weekday = weekdayMap[weekdayName];
-        const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date));
-        const profile = profileWeek[String(weekday)]?.[hour];
+        const profile = profilePoint(profileWeek, time, this._hass?.config?.time_zone);
         if (profile?.ready) fallbackPoints.push([time, profile.reference]);
       }
-      history = { start, end, series: { [monitor.entity_id]: fallbackPoints } };
-    }
-    if (!history || this._historyKey?.split("|")[1]?.split(",").includes(monitor.entity_id) !== true) {
-      if (profileWeek) {
-        const end = Date.now() / 1000;
-        const start = end - this._config.history_hours * 3600;
-        const fallbackPoints = [];
-        for (let time = start; time <= end; time += 3600) {
-          const date = new Date(time * 1000);
-          const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, weekday: "long" }).format(date);
-          const weekdayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
-          const weekday = weekdayMap[weekdayName];
-          const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date));
-          const profile = profileWeek[String(weekday)]?.[hour];
-          if (profile?.ready) fallbackPoints.push([time, profile.reference]);
-        }
-        history = { start, end, series: { [monitor.entity_id]: fallbackPoints } };
-      } else {
-        return message(text("Verlauf wird geladen …"));
+      return { start, end, points: fallbackPoints };
+    };
+    const hasHistory = Boolean(history && this._historyKey?.split("|")[1]?.split(",").includes(monitor.entity_id));
+    let points = [];
+    let usedProfileFallback = false;
+    if (!hasHistory) {
+      if (this._historyLoading || !profileWeek) return message(text("Verlauf wird geladen …"));
+      const fallback = buildProfileFallback();
+      points = fallback.points;
+      history = { start: fallback.start, end: fallback.end, series: { [monitor.entity_id]: points } };
+      usedProfileFallback = true;
+    } else {
+      points = history.error ? [] : (history.series[monitor.entity_id] || []);
+      if (!points.some(([, value]) => Number.isFinite(value)) && profileWeek) {
+        const fallback = buildProfileFallback();
+        points = fallback.points;
+        history = { start: fallback.start, end: fallback.end, series: { [monitor.entity_id]: points } };
+        usedProfileFallback = true;
       }
     }
     const label = monitor.name || monitor.entity_id;
-    let points = history.error ? [] : (history.series[monitor.entity_id] || []);
-    if (!points.some(([, value]) => Number.isFinite(value)) && profileWeek) {
-      const end = Date.now() / 1000;
-      const start = end - this._config.history_hours * 3600;
-      points = [];
-      for (let time = start; time <= end; time += 3600) {
-        const date = new Date(time * 1000);
-        const weekdayName = new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, weekday: "long" }).format(date);
-        const weekdayMap = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
-        const weekday = weekdayMap[weekdayName];
-        const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: this._hass?.config?.time_zone || undefined, hour: "2-digit", hourCycle: "h23" }).format(date));
-        const profile = profileWeek[String(weekday)]?.[hour];
-        if (profile?.ready) points.push([time, profile.reference]);
-      }
-      history = { start, end, series: { [monitor.entity_id]: points } };
-    }
-    if (history.error && points.length === 0) return message(text("Verlauf nicht verfügbar."));
-    const series = [{ label: profileWeek && points.length ? `${text("Gelernter Verlauf")}: ${label}` : label, unit: monitor.unit, color: ANOMALY_PROFILE_COLORS.reference, points }];
+    if (history.error && !points.length) return message(text("Verlauf nicht verfügbar."));
+    const series = [{ label: usedProfileFallback ? `${text("Gelernter Verlauf")}: ${label}` : label, unit: monitor.unit, color: ANOMALY_PROFILE_COLORS.reference, points }];
     const band = monitor.kind === "baseline" ? [monitor.band_low, monitor.band_high] : undefined;
     const geometryForUnit = monitor.unit === "W" || monitor.unit === "kW" ? powerHistoryGeometry : historyGeometry;
     const geometry = geometryForUnit(series, history.start, history.end, HISTORY_CHART_WIDTH, HISTORY_CHART_HEIGHT, this._config.smoothing_minutes * 60, language, { signed: true, band, profileWeek, timezone: this._hass?.config?.time_zone });
@@ -1767,8 +1764,6 @@ export class PowermeshAnomalyCard extends HTMLElement {
     const previous = [...(this.shadowRoot.querySelectorAll?.("powermesh-history-plot") || [])].find((plot) => plot.description === description);
     renderHistoryChart(chartContainer, geometry, series, description, previous, this._hass);
     container.append(chartContainer);
-    return container;
-
     return container;
   }
 
@@ -2544,9 +2539,13 @@ export class PowermeshMeterCard extends HTMLElement {
         header ha-icon { color: var(--primary-color); flex: none; }
         h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 600; overflow-wrap: anywhere; }
         .mode-badge { font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 10px; background: var(--secondary-background-color); color: var(--secondary-text-color); text-transform: uppercase; letter-spacing: 0.5px; }
-        .meters-body { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 16px; }
+        .meters-body { padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 16px; container-type: inline-size; }
         ha-card.no-header header { display: none; }
         ha-card.no-header .meters-body { padding: 16px; }
+        @media (max-width: 390px) {
+          .meters-body { padding: 4px 8px 12px; }
+          ha-card.no-header .meters-body { padding: 8px; }
+        }
         .meter-card-empty { padding: 24px 16px; text-align: center; color: var(--secondary-text-color); font-size: 14px; }
 
         .style-modern { background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, #e0e0e0); border-radius: 8px; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
@@ -2775,6 +2774,7 @@ export class PowermeshMeterCard extends HTMLElement {
           font-size: 18px;
           letter-spacing: -0.2px;
           padding-left: 2px;
+          white-space: nowrap;
         }
         .ferraris-keeper-tab {
           width: 24px;
@@ -2963,6 +2963,7 @@ export class PowermeshMeterCard extends HTMLElement {
           font-weight: 600;
           letter-spacing: 0.5px;
           font-variant-numeric: tabular-nums;
+          white-space: nowrap;
           box-shadow: inset 0 1px 2px rgba(0,0,0,0.7);
         }
         .ferraris-serial-origin {
@@ -3016,16 +3017,43 @@ export class PowermeshMeterCard extends HTMLElement {
         .ferraris-sticker-badge svg { height: 18px; width: auto; display: block; }
 
         @media (max-width: 390px) {
-          .style-ferraris { padding: 11px; }
-          .ferraris-faceplate { padding: 11px 10px 10px; }
-          .ferraris-drum { --drum-win-h: 26px; --drum-step: 21px; width: 17px; font-size: 18px; }
-          .ferraris-unit-tag { font-size: 15px; }
-          .ferraris-specs-row { font-size: 10.5px; }
+          .style-ferraris { padding: 9px; }
+          .ferraris-faceplate { padding: 9px 7px; gap: 7px; }
+          .ferraris-register-row { grid-template-columns: auto minmax(0, auto) auto; justify-content: center; gap: 5px; }
+          .ferraris-safety-marks { margin-right: 0; }
+          .ferraris-safety-marks svg { width: 13px; height: 28px; }
+          .ferraris-drums-int-wrap { padding: 4px 2px 4px 4px; }
+          .ferraris-drums-dec-wrap { padding: 4px 7px 4px 2px; }
+          .ferraris-drum { --drum-win-h: 24px; --drum-step: 19px; width: 14px; font-size: 15px; }
+          .ferraris-unit-tag { font-size: 13px; padding-left: 0; }
+          .ferraris-specs-row { font-size: 10px; }
+          .ferraris-rotor-row { grid-template-columns: minmax(18px, 1fr) minmax(130px, 66%) minmax(18px, 1fr); }
+          .ferraris-bottom-row { gap: 6px; }
+          .ferraris-serial-col { font-size: 10px; }
+          .ferraris-nr-plate { font-size: 10px; padding: 1px 4px; }
+          .ferraris-power-info { font-size: 9.5px; padding: 2px 5px; }
+        }
+        @container (max-width: 330px) {
+          .style-ferraris { padding: 9px; }
+          .ferraris-faceplate { padding: 9px 7px; gap: 7px; }
+          .ferraris-register-row { grid-template-columns: auto minmax(0, auto) auto; justify-content: center; gap: 5px; }
+          .ferraris-safety-marks { margin-right: 0; }
+          .ferraris-safety-marks svg { width: 13px; height: 28px; }
+          .ferraris-drums-int-wrap { padding: 4px 2px 4px 4px; }
+          .ferraris-drums-dec-wrap { padding: 4px 7px 4px 2px; }
+          .ferraris-drum { --drum-win-h: 24px; --drum-step: 19px; width: 14px; font-size: 15px; }
+          .ferraris-unit-tag { font-size: 13px; padding-left: 0; }
+          .ferraris-specs-row { font-size: 10px; }
+          .ferraris-rotor-row { grid-template-columns: minmax(18px, 1fr) minmax(130px, 66%) minmax(18px, 1fr); }
+          .ferraris-bottom-row { gap: 6px; }
+          .ferraris-serial-col { font-size: 10px; }
+          .ferraris-nr-plate { font-size: 10px; padding: 1px 4px; }
+          .ferraris-power-info { font-size: 9.5px; padding: 2px 5px; }
         }
 
-        .style-nixie { background: radial-gradient(ellipse at 50% 20%, #1c1108 0%, #0d0703 60%, #050301 100%); border: 2px solid #3d2310; border-radius: 10px; padding: 16px 18px 20px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.9), 0 6px 16px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; }
+        .style-nixie { max-width: 100%; box-sizing: border-box; background: radial-gradient(ellipse at 50% 20%, #1c1108 0%, #0d0703 60%, #050301 100%); border: 2px solid #3d2310; border-radius: 10px; padding: 16px 18px 20px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.9), 0 6px 16px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; }
         .nixie-title { color: #ff9d42; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; text-shadow: 0 0 6px rgba(255, 120, 0, 0.4); }
-        .nixie-display { display: inline-flex; align-items: flex-end; gap: 4px; padding: 8px 12px; background: #080402; border: 1px solid #281406; border-radius: 8px; box-shadow: inset 0 4px 12px rgba(0,0,0,0.95), 0 0 15px rgba(255, 100, 0, 0.15); }
+        .nixie-display { max-width: 100%; box-sizing: border-box; display: inline-flex; align-items: flex-end; gap: 4px; padding: 8px 12px; background: #080402; border: 1px solid #281406; border-radius: 8px; box-shadow: inset 0 4px 12px rgba(0,0,0,0.95), 0 0 15px rgba(255, 100, 0, 0.15); }
         .nixie-tube { width: 28px; height: 48px; border-radius: 14px 14px 4px 4px; background: radial-gradient(ellipse at 50% 30%, rgba(255, 140, 40, 0.15) 0%, rgba(20, 10, 5, 0.85) 100%); border: 1px solid rgba(255, 170, 70, 0.3); box-shadow: inset 0 0 8px rgba(255, 100, 0, 0.25), 0 0 10px rgba(255, 80, 0, 0.15); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
         .nixie-tube-glass { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 40%, rgba(0,0,0,0.4) 100%); pointer-events: none; z-index: 2; }
         .nixie-mesh { position: absolute; top: 4px; left: 4px; right: 4px; bottom: 4px; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(255,160,80,0.06) 2px, rgba(255,160,80,0.06) 4px); pointer-events: none; z-index: 1; }
@@ -3033,30 +3061,30 @@ export class PowermeshMeterCard extends HTMLElement {
         @keyframes nixie-flicker { 0%, 100% { opacity: 1; text-shadow: 0 0 4px #ff9500, 0 0 12px #ff5900, 0 0 24px rgba(255, 68, 0, 0.9); } 50% { opacity: 0.96; text-shadow: 0 0 3px #ff9500, 0 0 10px #ff5900, 0 0 20px rgba(255, 68, 0, 0.75); } 92% { opacity: 0.98; } 94% { opacity: 0.88; } }
         .nixie-dot-tube { width: 12px; height: 24px; border-radius: 6px; background: rgba(20, 10, 5, 0.85); border: 1px solid rgba(255, 170, 70, 0.25); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
         .nixie-dot { width: 6px; height: 6px; border-radius: 50%; background: #ffebc0; box-shadow: 0 0 4px #ff9500, 0 0 10px #ff5900; }
-        .nixie-unit { color: #ff8a00; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-shadow: 0 0 8px #ff5900; padding-left: 6px; align-self: center; }
-        .style-vfd { background: #04090b; border: 2px solid #0c2024; border-radius: 8px; padding: 16px 20px; box-shadow: inset 0 3px 12px rgba(0,0,0,0.95), 0 4px 14px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; cursor: pointer; }
+        .nixie-unit { color: #ff8a00; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-shadow: 0 0 8px #ff5900; padding-left: 6px; align-self: center; white-space: nowrap; }
+        .style-vfd { max-width: 100%; box-sizing: border-box; background: #04090b; border: 2px solid #0c2024; border-radius: 8px; padding: 16px 20px; box-shadow: inset 0 3px 12px rgba(0,0,0,0.95), 0 4px 14px rgba(0,0,0,0.6); display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; cursor: pointer; }
         .vfd-grid-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: repeating-linear-gradient(0deg, transparent, transparent 3px, rgba(0, 245, 212, 0.02) 3px, rgba(0, 245, 212, 0.02) 4px); pointer-events: none; z-index: 2; }
         .vfd-header { display: flex; justify-content: space-between; align-items: center; font-size: 11px; letter-spacing: 1.5px; color: #00ffd5; text-shadow: 0 0 4px rgba(0, 255, 213, 0.5); text-transform: uppercase; z-index: 1; }
-        .vfd-display { display: inline-flex; align-items: flex-end; gap: 4px; padding: 10px 14px; background: #020608; border: 1px solid #0a1f23; border-radius: 6px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.9), 0 0 12px rgba(0, 245, 212, 0.1); z-index: 1; }
+        .vfd-display { max-width: 100%; box-sizing: border-box; display: inline-flex; align-items: flex-end; gap: 4px; padding: 10px 14px; background: #020608; border: 1px solid #0a1f23; border-radius: 6px; box-shadow: inset 0 2px 8px rgba(0,0,0,0.9), 0 0 12px rgba(0, 245, 212, 0.1); z-index: 1; }
         .vfd-digit { width: 24px; height: 38px; }
         .vfd-digit svg { width: 100%; height: 100%; filter: drop-shadow(0 0 4px rgba(0, 245, 212, 0.7)); }
         .vfd-digit .seg.on { fill: #00f5d4; }
         .vfd-digit .seg.off { fill: rgba(0, 245, 212, 0.06); }
         .vfd-dot { width: 6px; height: 6px; border-radius: 50%; background: #00f5d4; box-shadow: 0 0 6px #00f5d4; margin: 0 2px 4px 2px; }
-        .vfd-unit { color: #00f5d4; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-shadow: 0 0 6px rgba(0, 245, 212, 0.7); align-self: center; padding-left: 6px; }
+        .vfd-unit { color: #00f5d4; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-shadow: 0 0 6px rgba(0, 245, 212, 0.7); align-self: center; padding-left: 6px; white-space: nowrap; }
         /* Style 5: EBZ Digitalzähler */
-        .style-ebz { background: linear-gradient(180deg, #eaecef 0%, #d8dce0 100%); border: 2px solid #b8c0c8; border-radius: 10px; padding: 14px 16px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.8), 0 4px 12px rgba(0,0,0,0.3); color: #2c3437; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
+        .style-ebz { box-sizing: border-box; overflow: hidden; background: linear-gradient(180deg, #eaecef 0%, #d8dce0 100%); border: 2px solid #b8c0c8; border-radius: 10px; padding: 14px 16px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.8), 0 4px 12px rgba(0,0,0,0.3); color: #2c3437; display: flex; flex-direction: column; gap: 10px; cursor: pointer; }
         .ebz-header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #c0c8d0; padding-bottom: 4px; }
         .ebz-brand { font-size: 13px; font-weight: 800; letter-spacing: 0.5px; color: #1a2327; }
         .ebz-sub { font-size: 10px; color: #5a646a; letter-spacing: 0.5px; }
         .ebz-main { display: flex; gap: 12px; align-items: center; }
         .ebz-optical-port { width: 40px; height: 40px; border-radius: 50%; background: radial-gradient(circle, #555 0%, #222 45%, #999 50%, #bbb 65%, #666 75%, #333 100%); box-shadow: inset 0 2px 4px rgba(0,0,0,0.8), 0 1px 2px rgba(255,255,255,0.6); display: flex; align-items: center; justify-content: center; gap: 6px; flex: none; }
         .ebz-diode { width: 5px; height: 5px; border-radius: 50%; background: #111; box-shadow: inset 0 0 2px rgba(0,0,0,0.9); }
-        .ebz-lcd { flex: 1; min-width: 0; background: #c5d4a4; border: 2px solid #8e9b73; border-radius: 5px; padding: 6px 10px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 4px; font-family: "Courier New", Courier, monospace; }
-        .ebz-lcd-top { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px dotted rgba(30, 40, 20, 0.4); padding-bottom: 2px; }
-        .ebz-obis { font-size: 11px; font-weight: 700; color: #253318; letter-spacing: 0.5px; }
-        .ebz-digits { font-size: 26px; font-weight: 800; color: #15220c; letter-spacing: 1px; }
-        .ebz-unit { font-size: 13px; font-weight: 700; color: #253318; padding-left: 4px; }
+        .ebz-lcd { flex: 1; min-width: 0; box-sizing: border-box; overflow: hidden; background: #c5d4a4; border: 2px solid #8e9b73; border-radius: 5px; padding: 6px 10px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 4px; font-family: "Courier New", Courier, monospace; }
+        .ebz-lcd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0; border-bottom: 1px dotted rgba(30, 40, 20, 0.4); padding-bottom: 2px; }
+        .ebz-obis { font-size: clamp(9px, 3cqi, 11px); font-weight: 700; color: #253318; letter-spacing: 0.5px; white-space: nowrap; }
+        .ebz-digits { font-size: clamp(15px, 5.8cqi, 26px); font-weight: 800; color: #15220c; letter-spacing: 0.5px; white-space: nowrap; }
+        .ebz-unit { font-size: clamp(10px, 3.4cqi, 13px); font-weight: 700; color: #253318; padding-left: 4px; white-space: nowrap; }
         .ebz-lcd-bottom { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #253318; }
         .ebz-phases { letter-spacing: 1px; color: #2f4020; }
         .ebz-power { color: #15220c; }
@@ -3064,7 +3092,7 @@ export class PowermeshMeterCard extends HTMLElement {
         .ebz-specs-footer { font-size: 9px; color: #68737a; display: flex; justify-content: space-between; }
 
         /* Style 6: EMH Smart Meter */
-        .style-emh { background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%); border: 2px solid #ced4da; border-radius: 10px; padding: 14px 16px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.9), 0 4px 12px rgba(0,0,0,0.25); color: #212529; display: flex; flex-direction: column; gap: 10px; cursor: pointer; position: relative; }
+        .style-emh { box-sizing: border-box; overflow: hidden; background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%); border: 2px solid #ced4da; border-radius: 10px; padding: 14px 16px; box-shadow: inset 0 1px 1px rgba(255,255,255,0.9), 0 4px 12px rgba(0,0,0,0.25); color: #212529; display: flex; flex-direction: column; gap: 10px; cursor: pointer; position: relative; }
         .emh-stripe { position: absolute; top: 0; left: 16px; right: 16px; height: 3px; background: #0066b2; border-radius: 0 0 3px 3px; }
         .emh-header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #dee2e6; padding-bottom: 4px; margin-top: 2px; }
         .emh-logo { font-size: 13px; font-weight: 900; color: #0066b2; letter-spacing: 0.5px; }
@@ -3075,16 +3103,64 @@ export class PowermeshMeterCard extends HTMLElement {
         .emh-led-label { font-size: 8px; color: #6c757d; font-weight: 700; letter-spacing: 0.2px; }
         @keyframes emh-pulse { 0%, 100% { opacity: 0.3; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.1); } }
         .emh-optical-port { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #222 0%, #111 60%, #888 70%, #444 100%); border: 1px solid #777; display: flex; align-items: center; justify-content: center; color: #aaa; font-size: 13px; }
-        .emh-lcd { flex: 1; min-width: 0; background: #d4dde2; border: 2px solid #9aa8b2; border-radius: 6px; padding: 6px 10px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 4px; font-family: "Courier New", Courier, monospace; }
-        .emh-lcd-top { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid rgba(24, 34, 38, 0.2); padding-bottom: 2px; }
+        .emh-lcd { flex: 1; min-width: 0; box-sizing: border-box; overflow: hidden; background: #d4dde2; border: 2px solid #9aa8b2; border-radius: 6px; padding: 6px 10px; box-shadow: inset 0 2px 6px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 4px; font-family: "Courier New", Courier, monospace; }
+        .emh-lcd-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; min-width: 0; border-bottom: 1px solid rgba(24, 34, 38, 0.2); padding-bottom: 2px; }
+        .emh-lcd-top > div { display: inline-flex; align-items: baseline; flex: none; }
         .emh-tariff { font-size: 9px; font-weight: 800; padding: 1px 3px; background: rgba(24, 34, 38, 0.15); border-radius: 2px; color: #182226; }
-        .emh-obis { font-size: 11px; font-weight: 700; color: #182226; margin-left: 3px; }
-        .emh-digits { font-size: 26px; font-weight: 800; color: #0f1619; letter-spacing: 1px; }
-        .emh-unit { font-size: 13px; font-weight: 700; color: #182226; padding-left: 4px; }
+        .emh-obis { font-size: clamp(9px, 2.9cqi, 11px); font-weight: 700; color: #182226; margin-left: 3px; white-space: nowrap; }
+        .emh-digits { font-size: clamp(14px, 5.4cqi, 26px); font-weight: 800; color: #0f1619; letter-spacing: 0.5px; white-space: nowrap; }
+        .emh-unit { font-size: clamp(10px, 3.2cqi, 13px); font-weight: 700; color: #182226; padding-left: 4px; white-space: nowrap; }
         .emh-lcd-bottom { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #182226; }
         .emh-power { display: flex; align-items: center; gap: 4px; }
         .emh-power.export { color: #00796b; }
         .emh-specs-footer { font-size: 9px; color: #6c757d; display: flex; justify-content: space-between; }
+
+        @media (max-width: 390px) {
+          .style-nixie { padding: 12px 8px 14px; }
+          .nixie-display { padding: 6px; gap: 2px; justify-content: center; }
+          .nixie-tube { width: 20px; height: 36px; border-radius: 10px 10px 3px 3px; flex: 0 1 20px; }
+          .nixie-digit { font-size: 22px; }
+          .nixie-dot-tube { width: 8px; height: 18px; flex: none; }
+          .nixie-unit { font-size: 11px; padding-left: 3px; }
+          .style-vfd { padding: 12px 8px; }
+          .vfd-display { padding: 8px 6px; gap: 2px; justify-content: center; }
+          .vfd-digit { width: 18px; height: 30px; flex: 0 1 18px; }
+          .vfd-unit { font-size: 11px; padding-left: 3px; }
+          .style-ebz { padding: 10px; }
+          .ebz-main { gap: 8px; }
+          .ebz-optical-port { width: 30px; height: 30px; }
+          .ebz-lcd { padding: 5px 7px; }
+          .ebz-lcd-bottom { font-size: 10px; gap: 4px; flex-wrap: wrap; }
+          .style-emh { padding: 10px; }
+          .emh-main { gap: 8px; }
+          .emh-optical-port { width: 28px; height: 28px; font-size: 11px; }
+          .emh-led-label { font-size: 7px; }
+          .emh-lcd { padding: 5px 7px; }
+          .emh-lcd-bottom { font-size: 10px; gap: 4px; flex-wrap: wrap; }
+        }
+        @container (max-width: 330px) {
+          .style-nixie { padding: 12px 8px 14px; }
+          .nixie-display { padding: 6px; gap: 2px; justify-content: center; }
+          .nixie-tube { width: 20px; height: 36px; border-radius: 10px 10px 3px 3px; flex: 0 1 20px; }
+          .nixie-digit { font-size: 22px; }
+          .nixie-dot-tube { width: 8px; height: 18px; flex: none; }
+          .nixie-unit { font-size: 11px; padding-left: 3px; }
+          .style-vfd { padding: 12px 8px; }
+          .vfd-display { padding: 8px 6px; gap: 2px; justify-content: center; }
+          .vfd-digit { width: 18px; height: 30px; flex: 0 1 18px; }
+          .vfd-unit { font-size: 11px; padding-left: 3px; }
+          .style-ebz { padding: 10px; }
+          .ebz-main { gap: 8px; }
+          .ebz-optical-port { width: 30px; height: 30px; }
+          .ebz-lcd { padding: 5px 7px; }
+          .ebz-lcd-bottom { font-size: 10px; gap: 4px; flex-wrap: wrap; }
+          .style-emh { padding: 10px; }
+          .emh-main { gap: 8px; }
+          .emh-optical-port { width: 28px; height: 28px; font-size: 11px; }
+          .emh-led-label { font-size: 7px; }
+          .emh-lcd { padding: 5px 7px; }
+          .emh-lcd-bottom { font-size: 10px; gap: 4px; flex-wrap: wrap; }
+        }
 
       </style>
       <ha-card>
@@ -3481,13 +3557,13 @@ export class PowermeshMeterCard extends HTMLElement {
       return { text: powerText, isExport, estimated: false };
     }
     if (speed.active) {
-      const text = isExport
-        ? `~ –${absW} W · ${text("geschätzt")}`
-        : `~ ${absW} W · ${text("geschätzt")}`;
-      return { text, isExport, estimated: true };
+      const powerText = isExport
+        ? `~ –${absW} W · ${translate("geschätzt")}`
+        : `~ ${absW} W · ${translate("geschätzt")}`;
+      return { text: powerText, isExport, estimated: true };
     }
     return {
-      text: speed.hasPowerValue ? `~ 0 W · ${text("Stillstand")}` : `0 W · ${text("Stillstand")}`,
+      text: speed.hasPowerValue ? `~ 0 W · ${translate("Stillstand")}` : `0 W · ${translate("Stillstand")}`,
       isExport: false,
       estimated: true,
     };

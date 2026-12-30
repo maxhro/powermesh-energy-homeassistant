@@ -151,6 +151,38 @@ async def test_hourly_weekday_profile_precedes_global_range(hass):
     assert all(len(profile_week[str(day)]) == 24 for day in range(7))
 
 
+async def test_hourly_profile_deviation_direction_uses_profile_mean(hass):
+    entry = monitor_entry(**{CONF_NOTIFY_PERSISTENT: False})
+    entry.add_to_hass(hass)
+    monitor = AnomalyMonitor(hass, entry)
+
+    track = monitor._tracks[WASHER]
+    track.kind = "baseline"
+    track.device_class = "power"
+    track.unit = "W"
+    track.mean = 200.0
+    track.dev = 5.0
+    track.samples = 50
+    track.observed = 30 * 3600
+    key = monitor._profile_key(T0)
+    track.hourly_profiles[key] = {
+        "mean": 50.0,
+        "dev": 5.0,
+        "samples": const.PROFILE_MIN_SAMPLES,
+        "observed": const.PROFILE_MIN_OBSERVED_SECONDS,
+    }
+
+    # 120 W is above the active hourly profile (mean 50, band_high 90) but below global mean 200 W.
+    monitor.observe(WASHER, 120.0, T0, POWER)
+    monitor.tick(T0 + 700)
+
+    finding = monitor.snapshot["findings"][0]
+    assert finding["type"] == "deviation"
+    assert finding["reference"] == 50.0
+    assert finding["band_high"] == 90.0
+    assert finding["direction"] == "above"
+
+
 async def test_short_spike_is_not_reported(hass):
     entry = monitor_entry()
     entry.add_to_hass(hass)

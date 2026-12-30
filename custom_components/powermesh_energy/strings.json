@@ -169,7 +169,7 @@
       "local": {
         "title": "Local energy overview",
         "description": "Change or remove selected sources. At least one source is required. No readings are transferred.",
-        "data": {"solar_power": "Solar power", "grid_import_power": "Grid import", "grid_export_power": "Grid export", "battery_soc": "Battery charge"}
+        "data": {"solar_power": "Solar power", "grid_import_power": "Grid import", "grid_export_power": "Grid export", "battery_soc": "Battery charge", "consumer_power": "Consumer power"}
       },
       "init": {
         "title": "Transferred entities",

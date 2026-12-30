@@ -169,7 +169,7 @@
       "local": {
         "title": "Lokale Energieübersicht",
         "description": "Gewählte Quellen ändern oder entfernen. Mindestens eine Quelle ist nötig. Es werden keine Messwerte übertragen.",
-        "data": {"solar_power": "Solarleistung", "grid_import_power": "Netzbezug", "grid_export_power": "Einspeisung", "battery_soc": "Akkustand"}
+        "data": {"solar_power": "Solarleistung", "grid_import_power": "Netzbezug", "grid_export_power": "Einspeisung", "battery_soc": "Akkustand", "consumer_power": "Leistungsverbraucher"}
       },
       "init": {
         "title": "Übertragene Entitäten",

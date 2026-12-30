@@ -739,7 +739,124 @@ test('powermesh-meter-card ferraris power info has no text variable collision', 
       { active: true, power: 900, duration: 1, reverse: false, estimated: false, hasPowerValue: true }
     );
     assert.equal(result.text, '900 W');
+
+    const estImportDe = card._formatFerrarisPowerInfo(
+      {},
+      { active: true, power: 900, duration: 2.7, reverse: false, estimated: true, hasPowerValue: true }
+    );
+    assert.deepEqual(estImportDe, { text: '~ 900 W · geschätzt', isExport: false, estimated: true });
+
+    const estExportDe = card._formatFerrarisPowerInfo(
+      {},
+      { active: true, power: -450, duration: 5.3, reverse: true, estimated: true, hasPowerValue: true }
+    );
+    assert.deepEqual(estExportDe, { text: '~ –450 W · geschätzt', isExport: true, estimated: true });
+
+    const estIdleKnownDe = card._formatFerrarisPowerInfo(
+      {},
+      { active: false, power: 0, duration: 0, reverse: false, estimated: true, hasPowerValue: true }
+    );
+    assert.deepEqual(estIdleKnownDe, { text: '~ 0 W · Stillstand', isExport: false, estimated: true });
+
+    const estIdleUnknownDe = card._formatFerrarisPowerInfo(
+      {},
+      { active: false, power: 0, duration: 0, reverse: false, estimated: true, hasPowerValue: false }
+    );
+    assert.deepEqual(estIdleUnknownDe, { text: '0 W · Stillstand', isExport: false, estimated: true });
+
+    card._hass = { language: 'en', locale: { language: 'en' }, states: {} };
+    assert.equal(
+      card._formatFerrarisPowerInfo({}, { active: true, power: 900, duration: 2.7, reverse: false, estimated: true, hasPowerValue: true }).text,
+      '~ 900 W · estimated'
+    );
+    assert.equal(
+      card._formatFerrarisPowerInfo({}, { active: true, power: -450, duration: 5.3, reverse: true, estimated: true, hasPowerValue: true }).text,
+      '~ –450 W · estimated'
+    );
+    assert.equal(
+      card._formatFerrarisPowerInfo({}, { active: false, power: 0, duration: 0, reverse: false, estimated: true, hasPowerValue: true }).text,
+      '~ 0 W · Stopped'
+    );
+    assert.equal(
+      card._formatFerrarisPowerInfo({}, { active: false, power: 0, duration: 0, reverse: false, estimated: true, hasPowerValue: false }).text,
+      '0 W · Stopped'
+    );
   });
+});
+
+test('anomaly monitor preserves real recorder history when profile_week is present', (t) => {
+  const createElement = (tag) => ({
+    tag, children: [], style: { setProperty() {} }, attributes: {},
+    append(...children) { this.children.push(...children); },
+    setAttribute(name, value) { this.attributes[name] = value; },
+  });
+  globalThis.document = { createElement, createElementNS: (_namespace, tag) => createElement(tag) };
+  t.after(() => { delete globalThis.document; });
+
+  const entity = 'sensor.pump_power';
+  const nowSec = Math.floor(Date.now() / 1000);
+  const startSec = nowSec - 6 * 3600;
+  const realPoints = [[startSec + 60, 111], [startSec + 3600, 222], [nowSec - 60, 333]];
+  const anomaly = new PowermeshAnomalyCard();
+  anomaly.setConfig({ show_history: true, history_hours: 6 });
+  anomaly._hass = { config: { time_zone: 'UTC' }, locale: { language: 'de' }, states: {} };
+  anomaly._historyKey = `6|${entity}`;
+  anomaly._history = { start: startSec, end: nowSec, series: { [entity]: realPoints } };
+
+  const findLegendText = (node) => {
+    const texts = [];
+    if (typeof node.textContent === 'string') texts.push(node.textContent);
+    for (const child of node.children || []) texts.push(...findLegendText(child));
+    return texts;
+  };
+
+  const notReadyWeek = Object.fromEntries(Array.from({ length: 7 }, (_, weekday) => [String(weekday), Array.from({ length: 24 }, (_, hour) => ({
+    hour, ready: false,
+  }))]));
+  const renderedNotReady = anomaly._renderMonitorHistory({
+    entity_id: entity, name: 'Pumpe', kind: 'baseline', unit: 'W', band_low: 50, band_high: 250, profile_week: notReadyWeek,
+  }, 'de');
+  const notReadyTexts = findLegendText(renderedNotReady);
+  assert.ok(notReadyTexts.includes('Pumpe'));
+  assert.ok(!notReadyTexts.some((txt) => txt.includes('Gelernter Verlauf')));
+  assert.ok(!notReadyTexts.some((txt) => txt.includes('Keine Werte im Zeitraum')));
+
+  const readyWeek = Object.fromEntries(Array.from({ length: 7 }, (_, weekday) => [String(weekday), Array.from({ length: 24 }, (_, hour) => ({
+    hour, ready: true, reference: 100, band_low: 80, band_high: 120,
+  }))]));
+  const renderedReady = anomaly._renderMonitorHistory({
+    entity_id: entity, name: 'Pumpe', kind: 'baseline', unit: 'W', band_low: 80, band_high: 120, profile_week: readyWeek,
+  }, 'de');
+  const readyTexts = findLegendText(renderedReady);
+  assert.ok(readyTexts.includes('Pumpe'));
+  assert.ok(!readyTexts.some((txt) => txt.includes('Gelernter Verlauf')));
+
+  // When Recorder history has no finite samples, fall back to the learned profile reference curve.
+  anomaly._history = { start: startSec, end: nowSec, series: { [entity]: [[startSec + 60, NaN]] } };
+  const renderedFallback = anomaly._renderMonitorHistory({
+    entity_id: entity, name: 'Pumpe', kind: 'baseline', unit: 'W', band_low: 80, band_high: 120, profile_week: readyWeek,
+  }, 'de');
+  const fallbackTexts = findLegendText(renderedFallback);
+  assert.ok(fallbackTexts.some((txt) => txt.includes('Gelernter Verlauf: Pumpe')));
+});
+
+test('history readout declares rangeMinimum and rangeMaximum outside the hovered branch and new profile labels translate', () => {
+  const readoutStart = cardSource.indexOf('const updateReadout = (plot) => {');
+  const hoveredStart = cardSource.indexOf('if (hovered) {', readoutStart);
+  const beforeHovered = cardSource.slice(readoutStart, hoveredStart);
+  const insideHovered = cardSource.slice(hoveredStart, cardSource.indexOf('values.forEach((node, seriesIndex) => {', hoveredStart));
+  assert.match(beforeHovered, /let rangeMinimum = undefined;/);
+  assert.match(beforeHovered, /let rangeMaximum = undefined;/);
+  assert.doesNotMatch(insideHovered, /\blet rangeMinimum\b|\blet rangeMaximum\b/);
+  assert.match(insideHovered, /\} else if \(geometry\.band\) \{/);
+
+  const en = { language: 'en' };
+  assert.equal(widgetText(en, 'Dynamisches Normalband: Ober- und Untergrenze'), 'Dynamic normal band: upper and lower bounds');
+  assert.equal(widgetText(en, 'Gelernter Verlauf'), 'Learned profile');
+  assert.equal(widgetText(en, 'Dynamischer Normalbereich'), 'Dynamic normal range');
+  assert.equal(widgetText(en, 'Obergrenze'), 'Upper bound');
+  assert.equal(widgetText(en, 'Untergrenze'), 'Lower bound');
+  assert.equal(widgetText(en, 'dynamisch'), 'dynamic');
 });
 
 test('powermesh-meter-card can disable the optional ferraris disc animation', () => {
@@ -1099,4 +1216,19 @@ test('drawFerrarisDiscCanvas renders 3D milled disc and calibration mark onto 2D
   drawFerrarisDiscCanvas(fakeCanvas, 0, -25, false);
   assert.ok(ops.includes('clip'));
   assert.ok(ops.filter((o) => o === 'fillRect').length > 50, 'Should render milled graduations and calibration mark');
+});
+
+test('uPlot loader guards invalid browser locales and meter styles define 320px responsive bounds', () => {
+  const loaderStart = cardSource.indexOf('function loadPowermeshUPlot() {');
+  const loaderBody = cardSource.slice(loaderStart, cardSource.indexOf('function renderHistoryChart(', loaderStart));
+  assert.match(loaderBody, /new Intl\.NumberFormat\(uPlotNavigator\.language\)/);
+  assert.match(loaderBody, /uPlotNavigator = \{ language: "en-US" \}/);
+  assert.match(cardSource, /\.meters-body \{[^}]*container-type: inline-size;/);
+  assert.match(cardSource, /@container \(max-width: 330px\)/);
+  assert.match(cardSource, /\.style-ebz \{[^}]*overflow: hidden;/);
+  assert.match(cardSource, /\.style-emh \{[^}]*overflow: hidden;/);
+  assert.match(cardSource, /\.style-nixie \{ max-width: 100%; box-sizing: border-box;/);
+  assert.match(cardSource, /\.nixie-display \{ max-width: 100%; box-sizing: border-box;/);
+  assert.match(cardSource, /\.style-vfd \{ max-width: 100%; box-sizing: border-box;/);
+  assert.match(cardSource, /\.vfd-display \{ max-width: 100%; box-sizing: border-box;/);
 });
